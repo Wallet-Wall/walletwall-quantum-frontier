@@ -1,0 +1,4 @@
+# The built page, its data bundle and the font text are compared byte for byte (dist/SHA512SUMS, the pinned font
+# digests and a rebuild), so git must never convert their line endings. Everything else follows the repository rule.
+/dist/** -text
+/fonts/*.b64 -text
