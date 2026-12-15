@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WalletWall | Exposure</title>
+<meta name="claude:search" content="The Living Exposure, a WalletWall research exhibit: an interactive cross-section of what Ethereum, Bitcoin and Solana transactions reveal about cryptographic keys, stage by stage. Visitors pick a protocol and account type, step a synthetic identity from key creation into the chain's record, with each protocol's own finality, inspect every field, compare configurations, and read what a hypothetical quantum computer would and would not change. Paper, terracotta brick and charcoal, with sources pinned for every claim.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+%%FONTS%%
+%%STYLE%%
+</style>
+</head>
+<body>
+<a class="skip" href="#lifecycle">Skip to the lifecycle</a>
+<header class="top">
+  <div class="wrap top-in">
+    <p class="brand"><span class="mk mk--s" data-n="WW"></span>WalletWall <span class="brand-x">The Living Exposure</span></p>
+    <nav class="scroll top-nav" aria-label="Sections">
+      <a href="#lifecycle">I Lifecycle</a><a href="#anatomy">II Anatomy</a><a href="#exposure">III Exposure</a><a href="#horizon">IV Horizon</a><a href="#ledger">Ledger</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="open" aria-labelledby="h1">
+  <div class="wrap open-grid">
+    <div class="open-text">
+      <h1 id="h1" class="claims">
+        <span class="claim"><i class="mk" data-n="1"></i>Sign the transaction.</span>
+        <span class="claim"><i class="mk" data-n="2"></i>Follow the <span class="wall">key</span>.</span>
+        <span class="claim"><i class="mk" data-n="3"></i>Trace the exposure.</span>
+      </h1>
+      <p class="lede">A key's way from one device into a chain's public record, on Ethereum, Bitcoin and Solana. Every stage moves information across a boundary: from the holder, to recipients off-chain, to the network, into the record. Some arrives in the clear, some only as a commitment, some as something anyone can recompute, and some never exists at all.</p>
+      <div class="notice">
+        <p><b>Synthetic demonstration material.</b> Every key, address and transaction here was made for this page from a public label, on test networks. Nothing here looks up, watches or attacks a real wallet, and nothing here is compromised.</p>
+        <p class="notice-2"><b>Every key on this page is publicly known.</b> Their private keys are printed in the page and anyone can recompute them, so these demonstration keys and their addresses must never hold funds: anything sent to them could be taken by anyone.</p>
+      </div>
+      <p class="legend-l">Kinds of evidence on this page</p>
+      <p class="legend"><span class="tag published">Published</span> <span class="tag derived">Derived</span> <span class="tag measured">Measured</span> <span class="tag conditional">Conditional</span> <span class="tag unresolved">Open</span> <a class="cite-a" href="#kinds">what each means</a></p>
+    </div>
+
+    <div class="open-inst" id="lifecycle" aria-labelledby="h-life">
+      <h2 id="h-life" class="inst-h"><span class="inst-n">I</span>The <span class="wall">Lifecycle</span></h2>
+      <div class="ctl">
+        <div class="stops" role="group" aria-labelledby="l-proto">
+          <span class="stops-l" id="l-proto">Protocol</span>
+          <div class="stops-track" id="protos">
+            <button type="button" class="stop" data-protocol="ethereum" aria-pressed="true">Ethereum</button>
+            <button type="button" class="stop" data-protocol="bitcoin" aria-pressed="false">Bitcoin</button>
+            <button type="button" class="stop" data-protocol="solana" aria-pressed="false">Solana</button>
+          </div>
+        </div>
+        <div class="board-host" id="cfgb"></div>
+      </div>
+      <p class="cfg-sum" id="cfg-sum"></p>
+      <div class="stops stage-stops" role="group" aria-labelledby="l-stage">
+        <span class="stops-l" id="l-stage">Stage <span id="stage-n"></span></span>
+        <div class="stops-track" id="stops"></div>
+      </div>
+      <div class="xs-wrap" id="section"></div>
+      <p class="xs-key" aria-hidden="true"><span class="bk" data-form="held">held</span> only the holder <span class="bk" data-form="direct">in the clear</span> the bytes themselves <span class="bk" data-form="recoverable">recoverable</span> computable from public bytes <span class="bk" data-form="committed">committed</span> behind a hash or tweak <span class="bk" data-form="unknown">no known key</span> a key exists, unknown to anyone <span class="bk" data-form="void">none exists</span> nothing could correspond</p>
+      <div class="btns step-btns"><button type="button" class="btn" id="prev">Previous stage</button><button type="button" class="btn btn--primary" id="next">Next stage</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="reading" aria-label="This stage">
+  <div class="wrap reading-grid">
+    <div>
+      <h3 class="sub-h" id="stage-name"></h3>
+      <p class="stage-line" id="stage-line"></p>
+      <p class="cites" id="stage-cites"></p>
+      <ul class="sl" id="states" aria-label="Every item at this stage"></ul>
+    </div>
+    <div>
+      <h3 class="sub-h">Seven things kept apart</h3>
+      <dl class="concepts" id="concepts"></dl>
+      <h3 class="sub-h fin-h">Recorded is not the same as final</h3>
+      <div class="fin" id="finality"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band anatomy" id="anatomy" aria-labelledby="h-anat">
+  <div class="wrap">
+    <h2 id="h-anat" class="inst-h"><span class="inst-n">II</span>The <span class="wall">Anatomy</span></h2>
+    <p class="lede narrow">Every field of the synthetic <span id="anat-what"></span>, at the stage chosen above. Select a field to see what it is, how it was made, who can obtain it now, and what governs that.</p>
+    <div class="anat-grid">
+      <ul class="fls" id="fields" aria-label="Fields"></ul>
+      <div class="fd-wrap">
+        <div id="field" aria-live="polite"></div>
+        <div class="live" id="live">
+          <p class="live-l" id="live-l"></p>
+          <div class="btns"><button type="button" class="btn btn--primary" id="run">Compute in this browser</button></div>
+          <div id="run-out" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band exposure" id="exposure" aria-labelledby="h-exp">
+  <div class="wrap">
+    <h2 id="h-exp" class="inst-h"><span class="inst-n">III</span>The <span class="wall">Exposure</span></h2>
+    <p class="lede narrow">Every configuration at the same point of its own lifecycle. Each cell is an evidence state from the model, never a score. A configuration that has no such stage shows its last earlier one. Choose a row to follow it above.</p>
+    <div class="stops" role="group" aria-labelledby="l-mile">
+      <span class="stops-l" id="l-mile">Compare at</span>
+      <div class="stops-track" id="miles">
+        <button type="button" class="stop" data-mile="shared" aria-pressed="false">Identifier in use</button>
+        <button type="button" class="stop" data-mile="broadcast" aria-pressed="false">Broadcast</button>
+        <button type="button" class="stop" data-mile="recorded" aria-pressed="true">Recorded</button>
+        <button type="button" class="stop" data-mile="later" aria-pressed="false">Afterwards</button>
+      </div>
+    </div>
+    <div class="scroll mx-wrap" id="matrix" tabindex="0" role="region" aria-label="Comparison of configurations"></div>
+  </div>
+</section>
+
+<section class="band horizon" id="horizon" aria-labelledby="h-hz">
+  <div class="wrap">
+    <h2 id="h-hz" class="inst-h"><span class="inst-n">IV</span>The <span class="wall">Horizon</span></h2>
+    <p class="lede narrow">The same evidence under three stated threat models, for <span id="hz-where"></span>. No dates, probabilities, hardware thresholds or guarantees are given here, because none is established.</p>
+    <div class="stops" role="group" aria-labelledby="l-threat">
+      <span class="stops-l" id="l-threat">Threat model</span>
+      <div class="stops-track" id="threats">
+        <button type="button" class="stop" data-threat="classical" aria-pressed="false">Classical</button>
+        <button type="button" class="stop" data-threat="crqc" aria-pressed="true">Hypothetical CRQC</button>
+        <button type="button" class="stop" data-threat="pq" aria-pressed="false">Post-quantum paths</button>
+      </div>
+    </div>
+    <div id="hz-out"></div>
+  </div>
+</section>
+
+<section class="band ledger" id="ledger" aria-labelledby="h-led">
+  <div class="wrap">
+    <h2 id="h-led" class="inst-h"><span class="inst-n">L</span>The <span class="wall">Ledger</span></h2>
+    <div class="led-grid">
+      <div>
+        <h3 class="sub-h" id="kinds">Kinds of evidence</h3>
+        <p class="note">The six kinds and their meanings are the Living Exhibit's, quoted unchanged. The line under each says how this page uses it.</p>
+        <dl class="kinds" id="kinds-list"></dl>
+        <h3 class="sub-h">Integrity of this page's data</h3>
+        <p class="note">The model, fields, fixtures and source list travel in this page as one canonical JSON text. Its SHA-512 was recorded when the page was built:</p>
+        <p class="mono digest" id="digest-rec">%%DIGEST%%</p>
+        <div class="btns"><button type="button" class="btn btn--primary" id="hash">Compute SHA-512 now</button></div>
+        <p class="mono digest" id="digest-now"></p>
+        <p id="verdict" aria-live="polite" class="verdict"></p>
+      </div>
+      <div>
+        <h3 class="sub-h">Reproduced at build</h3>
+        <ul class="vec" id="vectors"></ul>
+        <h3 class="sub-h">Facts and proposals</h3>
+        <p class="note">Every source here is a deployed or final specification, a reference implementation, current documentation, a standard or WalletWall research, except BIP-360, a Draft proposal. It is cited for its terms (long and short exposure) and its description of today's output types; its P2MR output appears only as a proposal, never as a rule in force. Final ERCs and EIP-712 are application standards, not consensus rules, and BIP-141's compressed-key rule is relay policy. Each source's standing is shown when you open it.</p>
+        <h3 class="sub-h">Demonstration keys</h3>
+        <p class="note" id="demo-note"></p>
+        <ul class="lim demo" id="demo-keys"></ul>
+        <h3 class="sub-h">Limitations</h3>
+        <ul class="lim" id="limits"></ul>
+        <h3 class="sub-h">Open questions</h3>
+        <ul class="lim" id="open-q"></ul>
+      </div>
+    </div>
+    <h3 class="sub-h">Sources, pinned</h3>
+    <div class="scroll" tabindex="0" role="region" aria-label="Sources"><table class="srct" id="sources"></table></div>
+  </div>
+</section>
+</main>
+
+<footer class="foot"><div class="wrap"><p>WalletWall. The Living Exposure, an interactive research exhibit. Built from pinned sources; no network requests; nothing stored.</p></div></footer>
+
+<dialog id="src" aria-labelledby="src-h"><div class="src-in"><h3 id="src-h"></h3><div id="src-b"></div><form method="dialog"><button class="btn" value="close">Close</button></form></div></dialog>
+<p class="vh" id="say" aria-live="polite"></p>
+
+<script type="application/json" id="exposure-data">%%BUNDLE%%</script>
+<script>
+%%SCRIPT%%
+</script>
+</body>
+</html>

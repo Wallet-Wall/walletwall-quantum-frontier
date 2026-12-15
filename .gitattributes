@@ -1,1 +1,5 @@
+# Keep text as LF everywhere, and keep the built page, its data and the font text byte-exact: CI compares
+# exposure/dist with a rebuild, byte for byte.
 * text=auto eol=lf
+exposure/dist/** -text
+exposure/fonts/*.b64 -text
