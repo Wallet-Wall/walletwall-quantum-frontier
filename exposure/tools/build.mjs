@@ -9,7 +9,7 @@ import { createHash, createPrivateKey, createPublicKey, sign as edSign } from 'n
 import { join } from 'node:path';
 import * as MD from '../src/model-data.js';
 import { FIELDS, LIVE } from '../src/fields-data.js';
-import { checkModel } from '../src/model.js';
+import { checkModel, checkHorizon } from '../src/model.js';
 import { protocolExpectations } from '../test/expectations.mjs';
 import { buildFixtures } from './fixtures.mjs';
 import { hexToBytes, bytesToHex } from '../src/record-crypto.js';
@@ -40,6 +40,8 @@ const structural = checkModel(model);
 if (structural.length) fail(`model breaks structural rules:\n  ${structural.join('\n  ')}`);
 const truth = protocolExpectations(model);
 if (truth.length) fail(`model contradicts protocol expectations:\n  ${truth.join('\n  ')}`);
+const overreach = checkHorizon(model);
+if (overreach.length) fail(`Horizon asserts more than its stage establishes:\n  ${overreach.join('\n  ')}`);
 
 // ---------------------------------------------------------------- 2. sources: every citation must name a pinned source
 const manifest = JSON.parse(readFileSync(join(ROOT, 'research', 'MANIFEST.json'), 'utf8'));

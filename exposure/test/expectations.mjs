@@ -128,7 +128,8 @@ export function reviewExpectations(M) {
   const ts = configById(M, 'btc-p2tr-script');
   ts.stages.forEach((s, si) => {
     const l = horizon(M, ts, si, 'crqc').find((x) => x.item === 'isk');
-    want(l && /does not protect the output/.test(l.text) && !/once the internal key is public/.test(l.text), `btc-p2tr-script/${s.id}: NUMS line under the hypothesis`);
+    const outShown = effective(stateAt(ts, si, 'ok')).recorded === 'direct';
+    want(l && (outShown ? /does not protect the output/.test(l.text) : /nothing about this output is public at this stage/.test(l.text) && !/The output key is a public key in the record/.test(l.text)) && !/once the internal key is public/.test(l.text), `btc-p2tr-script/${s.id}: NUMS line under the hypothesis, as the output key's placement allows`);
   });
   want(configById(M, 'eth-4337').items.find((i) => i.id === 'ask').voidReason === 'unknown-preimage', 'eth-4337: a contract address has no KNOWN key, not no key');
   for (const id of ['btc-p2sh', 'btc-p2wsh']) want(configById(M, id).items.find((i) => i.id === 'pks').committedIn === 'lock', `${id}: keys are committed in the script hash`);

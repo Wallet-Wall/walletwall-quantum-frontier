@@ -111,7 +111,10 @@ test('the Horizon distinguishes long and short exposure and the hash commitment'
   assert.match(horizon(M, pkh, at('broadcast'), 'crqc').find((l) => l.item === 'pk').text, /short-exposure/);
   assert.match(horizon(M, pkh, at('confirmed'), 'crqc').find((l) => l.item === 'pk').text, /long-exposure/);
   const ts = configById(M, 'btc-p2tr-script');
-  assert.match(horizon(M, ts, 0, 'crqc').find((l) => l.item === 'isk').text, /does not protect the output/);
+  // Owner review F1: before the output exists nothing is public, so the NUMS line may not say the output key is.
+  assert.match(horizon(M, ts, 0, 'crqc').find((l) => l.item === 'isk').text, /nothing about this output is public at this stage/);
+  assert.doesNotMatch(horizon(M, ts, 0, 'crqc').find((l) => l.item === 'isk').text, /The output key is a public key in the record/);
+  assert.match(horizon(M, ts, 1, 'crqc').find((l) => l.item === 'isk').text, /does not protect the output/);
   assert.match(horizon(M, ts, 0, 'classical').find((l) => l.item === 'isk').text, /no one knows it/);
 });
 

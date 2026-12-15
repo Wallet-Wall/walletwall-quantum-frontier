@@ -99,6 +99,7 @@ export const CITES = {
   'eip712': { id: 'ethereum/EIPs:EIPS/eip-712.md', at: '34', says: 'EIP-712 typed data is off-chain message signing for use on-chain.' },
   'es-txhash': { id: 'ethereum/execution-specs:src/ethereum/forks/osaka/transactions.py', at: '874-880', says: 'A transaction\'s hash is Keccak-256 of its encoded bytes.' },
   'rfc8032-dec': { id: 'ietf/rfc8032', at: '752-753', says: 'Ed25519 verification fails when the public key does not decode to a curve point.' },
+  'rfc8032-keygen': { id: 'ietf/rfc8032', at: '681-697', says: 'An Ed25519 private key is 32 random octets; its SHA-512 hash, pruned, gives the secret scalar s, and the public key is the encoding of [s]B.' },
   'sol-oncurve': { id: 'anza-xyz/solana-sdk:address/src/syscalls.rs', at: '430-431', says: 'create_program_address refuses a result that lies on the curve.' },
   'sol-pda-acct': { id: 'solana-foundation/solana-com:apps/docs/content/docs/en/core/pda/pda-accounts.mdx', at: '58, 117', says: 'The runtime verifies a program\'s authority over its PDA from the seeds; the documented example also requires a user account to sign.' },
 };
@@ -257,7 +258,7 @@ export const CONFIGS = [
     name: 'Taproot output, spent by a script', short: 'P2TR script path',
     summary: 'A Taproot output with no usable key path (its internal key has no known private key) and two script leaves; leaf A is used.',
     items: [
-      { id: 'isk', kind: 'private-key', name: 'Internal key\'s private key', voidReason: 'unknown-dlog' },
+      { id: 'isk', kind: 'private-key', name: 'Internal key\'s private key', voidReason: 'unknown-dlog', pub: 'ik' },
       { id: 'ik', kind: 'public-key', scheme: SCHNORR, name: 'Internal key', committedIn: 'ok' },
       { id: 'ok', kind: 'public-key', also: 'identifier', scheme: SCHNORR, name: 'Output key' },
       { id: 'skA', kind: 'private-key', name: 'Private key A' },
@@ -266,7 +267,7 @@ export const CONFIGS = [
       { id: 'sig', kind: 'signature', name: 'Signature by key A', signer: 'leafA' },
     ],
     stages: [
-      st('keys', 'created', 'Keys and tree', 'Two leaves are written, each requiring one key. The internal key is H + rG: H has no known discrete logarithm, so no one can sign for it.',
+      st('keys', 'created', 'Keys and tree', 'Two leaves are written, each requiring one key. The internal key is H + rG: H has no known discrete logarithm, so no one knows a key that signs for it.',
         { isk: 'void', ik: 'held', ok: 'held', skA: 'held', leafA: 'held', leafB: 'held', sig: 'none' }, ['bip341-nums'], { controls: 'nothing yet' }),
       st('output', 'shared', 'Output created', 'The output key enters the record. The internal key and both leaves are only committed to.',
         { isk: 'void', ik: 'recorded.committed', ok: 'recorded.direct', skA: 'held', leafA: 'recorded.committed', leafB: 'recorded.committed', sig: 'none' }, ['bip341-q'], { controls: 'this output' }),
@@ -309,7 +310,7 @@ export const CONFIGS = [
     summary: 'An account at an address derived from seeds and a program id, off the Ed25519 curve; only its program can act for it.',
     items: [
       { id: 'pda', kind: 'identifier', name: 'Program-derived address' },
-      { id: 'psk', kind: 'private-key', name: 'Private key for the address', voidReason: 'no-key' },
+      { id: 'psk', kind: 'private-key', name: 'Private key for the address', voidReason: 'no-key', account: 'pda' },
       { id: 'ppk', kind: 'public-key', scheme: EDDSA, name: 'Public key for the address', voidReason: 'no-key' },
       { id: 'prog', kind: 'identifier', name: 'Owning program' },
       { id: 'ix', kind: 'message', name: 'Program instruction' },

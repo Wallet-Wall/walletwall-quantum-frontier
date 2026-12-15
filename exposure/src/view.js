@@ -223,11 +223,12 @@ export function renderFieldDetail(M, B, cfg, si, fieldId) {
   const pub = ['recorded', 'broadcast', 'disclosed'].find((k) => eff[k] === 'direct' || eff[k] === 'recoverable');
   const isKey = hasKind(it, 'public-key');
   const derive = st.status === 'void' ? (it.voidReason === 'no-key' ? 'Does not exist.' : 'None is known.')
-    : it.kind === 'private-key' ? 'No protocol step makes it public, and it cannot be computed from anything public under the classical assumption. (This demonstration key is public anyway: see the warning above.)'
+    : it.kind === 'private-key' ? 'No protocol step makes it public, and under the classical assumption computing it from anything public is believed infeasible. (This demonstration key is public anyway: see the warning above.)'
       : isKey && pub && eff[pub] === 'direct' ? `Public at this stage, written out in the clear.${it.scheme === 'ecdsa-secp256k1' && !it.recoverFrom ? ' (An ECDSA key could also be recovered from its signature, but here it is written out anyway.)' : ''}`
         : isKey && pub ? `Recoverable at this stage by anyone who holds ${itemOf(cfg, it.recoverFrom).name.toLowerCase()} (ECDSA public-key recovery).`
           : isKey && it.recoverFrom ? `Not public yet. Once ${itemOf(cfg, it.recoverFrom).name.toLowerCase()} is public, anyone can recover it (ECDSA public-key recovery).`
-            : isKey && it.committedIn ? `Not public yet: only a commitment in ${itemOf(cfg, it.committedIn).name.toLowerCase()} is public, and the key cannot be computed from it under the classical assumption.${it.scheme !== 'ecdsa-secp256k1' ? ' This scheme never lets a key be recovered from a signature.' : ''}`
+            : isKey && (st.status === 'held' || st.status === 'none') ? 'Held only: nothing about it is public at this stage.'
+            : isKey && it.committedIn ? `Not public yet: only a commitment in ${itemOf(cfg, it.committedIn).name.toLowerCase()} is public, and under the classical assumption computing the key from it is believed infeasible.${it.scheme !== 'ecdsa-secp256k1' ? ' This scheme never lets a key be recovered from a signature.' : ''}`
               : isKey && it.scheme !== 'ecdsa-secp256k1' ? 'Never recovered from a signature: this scheme takes the public key as an input.'
                 : 'Computed from the values above.';
   const kind = v === null ? 'open' : 'derived';
