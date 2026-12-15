@@ -1,1 +1,5 @@
+# Full copies of the pinned primary sources: fetched and verified on demand (exposure/tools/fetch-sources.mjs),
+# referenced by exposure/research/MANIFEST.json, never committed (several are GPL-3.0 or CC-BY-SA-4.0 licensed).
+exposure/research/sources/
 node_modules/
+exposure/xcheck/

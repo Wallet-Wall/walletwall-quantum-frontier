@@ -1,0 +1,36 @@
+# The Living Exposure: rebuild the page from its sources and compare it byte for byte with the committed dist/, then
+# run every test (official vectors, model rules and protocol expectations, failing controls, reuse provenance).
+# Offline after checkout: no dependency is installed and nothing is fetched. Actions pinned by commit, as in
+# walletwall-quantum-lab.
+name: exposure
+
+on:
+  pull_request:
+    paths: ["exposure/**", ".github/workflows/exposure.yml"]
+  push:
+    branches: [main]
+    paths: ["exposure/**", ".github/workflows/exposure.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: exposure
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.16.0"
+      - name: The page is a reproducible build of its sources
+        run: node tools/build.mjs --check
+      - name: Tests (TAP, UTC)
+        env:
+          TZ: UTC
+        run: node --test --test-reporter=tap "test/*.test.mjs"

@@ -1,0 +1,10 @@
+{
+  "name": "living-exposure",
+  "private": true,
+  "type": "module",
+  "description": "The Living Exposure (WalletWall | Exposure): an interactive research exhibit. Not a package; no dependencies.",
+  "scripts": {
+    "test": "node --test --test-reporter=tap \"test/*.test.mjs\"",
+    "build": "node tools/build.mjs"
+  }
+}
