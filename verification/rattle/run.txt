@@ -1,0 +1,61 @@
+baseline
+node exit=0 wall=0.370s peak=49868 KiB
+{
+  subsets: 512,
+  reorderedWithDuplicates: 511,
+  live: 403,
+  normalized: 64,
+  transitions: 4096,
+  rejected: 2100,
+  queries: 192
+}
+
+project source SHA-512 941110b257016648a5dfca59f5c3f9944cb95afa0956a8b718ff298819ebd9cdfa3c2f6cebff0e844de3a602e76b514ba5c17a9d2920ff0a2f79ca64a374394d
+<antt>/target/release/antt exit=0 wall=2.050s peak=103240 KiB
+src/Lib.antt: 203 declaration(s) admitted, 0 rejected, 0 with holes
+antt-project.json: library `disclosure`: 1 module(s), 203 declaration(s) admitted, 0 not, with 10 module(s) of its dependencies (10 elaborated); native code enabled (nat: "native-extensions" in the project file): it answered in the checks of 413 kernel item(s) of this library or of what it reaches
+antt-project.json: 1 library checked together: 1 module(s), 203 declaration(s) admitted, 0 not, in 2.03 s
+
+cache bytes 2320461
+<antt>/target/release/antt-core exit=0 wall=0.238s peak=21724 KiB
+"<temp>/cache": 11 modules checked; not checked: 0 files with statements alone, 0 second files with the same items; not read: 1 other file, the folder "<temp>/cache/records"
+checked: 1905 items
+native extensions enabled: nat; items that took an answer from native code: 428
+passed
+
+minimum
+project source SHA-512 0f52b568cfdb98bf60ae9266a49a7dbea3ca956e5e3362f28f7232eb16ec0d6ba043a33a27d86a71698db6690fe21f446d22a31d16a6f67262c8616ba8f17c8e
+<antt>/target/release/antt exit=1 wall=2.103s peak=100284 KiB
+src/Lib.antt:56:24: NoProofFound: in `correspondence`: change the statement, or bring in a hypothesis that rules out the values shown — `grind`: the goal does not follow.
+  The hypotheses hold, and the goal fails, where it asks for `scan d b r ≡ visible d b r`, at `visible d b r` = `2`, `scan d b r` = `0`, `b` = `1`, `r` = `2`, `compare d b` = `lt`, `leb d b` = `true`, `compare (pick d b) r` = `lt`, `leb (pick d b) r` = `true`, `compare b r` = `lt`, `leb b r` = `true`, `join b r` = `2`, `compare d (join b r)` = `lt`, and 3 more terms
+omit-recorded
+project source SHA-512 04ff65725c93bbf58f068c07641a3b98037bbe75196bcb64f78bbea91f63e3cc8bdb9731435850f6ef760b6ab40e57bcad508bf6bdce911a34ce5a104b9ff243
+<antt>/target/release/antt exit=1 wall=2.110s peak=98804 KiB
+src/Lib.antt:56:24: NoProofFound: in `correspondence`: change the statement, or bring in a hypothesis that rules out the values shown — `grind`: the goal does not follow.
+  The hypotheses hold, and the goal fails, where it asks for `scan d b r ≡ visible d b r`, at `scan d b r` = `1`, `visible d b r` = `2`, `b` = `1`, `r` = `2`, `compare d b` = `lt`, `leb d b` = `true`, `compare b r` = `lt`, `leb b r` = `true`, `join b r` = `2`, `compare d (join b r)` = `lt`, `leb d (join b r)` = `true`, `d` = `0`
+wall 6.968419964999839 maxrss 103240
+{
+  subsets: 512,
+  reorderedWithDuplicates: 511,
+  live: 403,
+  normalized: 64,
+  transitions: 4096,
+  rejected: 2100,
+  queries: 192
+}
+warning: unused variable: `r`
+ --> <temp>/main.rs:1:26
+  |
+1 | fn visible(d: u8, b: u8, r: u8) -> u8
+  |                          ^ help: if this is intentional, prefix it with an underscore: `_r`
+  |
+  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: 1 warning emitted
+
+baseline exit 0 binary bytes 4552032
+minimum exit 101 binary bytes 4552032
+assertion failed: visible(1, 0, 0) == 1
+omit-recorded exit 101 binary bytes 4552000
+assertion failed: visible(0, 0, 1) == 1
+wall 0.8855270459998792 maxrss 101608

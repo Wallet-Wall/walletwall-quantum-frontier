@@ -1,0 +1,34 @@
+
+-- Upper and least together characterize the unique answer.
+upper : (d b r : ℕ) → (d ≤ visible d b r) × (b ≤ visible d b r) × (r ≤ visible d b r)
+upper d b r = grind
+
+least : (d b r t : ℕ) → d ≤ t → b ≤ t → r ≤ t → visible d b r ≤ t
+least d b r t hd hb hr = grind
+
+audiences : (d b r : ℕ) → (visible 0 0 r ≤ visible 0 b r) × (visible 0 b r ≤ visible d b r)
+audiences d b r = grind
+
+growth : (d b r x y z : ℕ) → d ≤ x → b ≤ y → r ≤ z → visible d b r ≤ visible x y z
+growth d b r x y z hd hb hr = least d b r (visible x y z)
+  (omega (hd, (upper x y z).0))
+  (omega (hb, (upper x y z).1))
+  (omega (hr, (upper x y z).2))
+
+-- A stage can retain access by moving a placement to a wider audience.
+-- It suffices to preserve each old placement at its original audience.
+retention : (d b r x y z : ℕ) →
+  d ≤ visible x y z → b ≤ visible 0 y z → r ≤ visible 0 0 z →
+  (visible d b r ≤ visible x y z) × (visible 0 b r ≤ visible 0 y z) × (visible 0 0 r ≤ visible 0 0 z)
+retention d b r x y z hd hb hr =
+  (least d b r (visible x y z) hd (omega (hb, (audiences x y z).1))
+     (omega (hr, (audiences x y z).0, (audiences x y z).1)),
+   least 0 b r (visible 0 y z) omega hb (omega (hr, (audiences x y z).0)),
+   least 0 0 r (visible 0 0 z) omega omega hr)
+
+-- Converse of retention. The old public answers dominate their own placements.
+necessary : (d b r x y z : ℕ) →
+  visible d b r ≤ visible x y z → visible 0 b r ≤ visible 0 y z → visible 0 0 r ≤ visible 0 0 z →
+  (d ≤ visible x y z) × (b ≤ visible 0 y z) × (r ≤ visible 0 0 z)
+necessary d b r x y z hd hb hr =
+  (omega (hd, (upper d b r).0), omega (hb, (upper 0 b r).1), omega (hr, (upper 0 0 r).2))

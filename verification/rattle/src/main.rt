@@ -1,0 +1,12 @@
+#[total]
+fn visible(d: u8, b: u8, r: u8) -> u8
+    ensures { result ≡ specs.visible d b r }
+{
+    let first = if d > b { d } else { b };
+    if first > r { first } else { r }
+}
+
+#[total]
+fn main() {
+    assert!(visible(1, 3, 2) == 3);
+}
