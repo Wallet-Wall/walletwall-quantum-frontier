@@ -1,0 +1,10 @@
+
+-- Left-to-right implementation, like the candidate Rattle function.
+abbrev pick : ℕ → ℕ → ℕ
+pick x y = cond (leb x y) y x
+
+abbrev scan : ℕ → ℕ → ℕ → ℕ
+scan d b r = pick (pick d b) r
+
+correspondence : (d b r : ℕ) → scan d b r ≡ visible d b r
+correspondence d b r = grind

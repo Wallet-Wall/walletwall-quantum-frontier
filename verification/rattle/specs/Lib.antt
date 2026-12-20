@@ -1,0 +1,10 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from std.Path use refl, ◌≡◌
+from native.Bool use leb
+from std.Bool use cond
+
+abbrev pub join : ℕ → ℕ → ℕ
+join a b = cond (leb a b) b a
+
+abbrev pub visible : ℕ → ℕ → ℕ → ℕ
+visible d b r = join d (join b r)
