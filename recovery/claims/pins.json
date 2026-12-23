@@ -1,0 +1,21 @@
+{
+  "note": "SHA-512 of every research file the exhibit cites, read at research commit dc12b82a8af9678d3f873fcb255c2aa91e807dab. Written by build.mjs --pin.",
+  "commit": "dc12b82a8af9678d3f873fcb255c2aa91e807dab",
+  "files": {
+    "evidence/gen2-stateful-conformance-03/MANIFEST.wwip.identity.txt": "c3b000f3b91fb891591a29b65b4fd368f5b73f768e0f4001491097f6650448a20a74325170265eb3a638f4cf3248947fe8c5d758daf90d03bf7ec65a220345e6",
+    "evidence/gen2-stateful-conformance-03/MANIFEST.wwip.json": "b2990de95fdfbe268067efc42852d930456eeb70177db9b445d41f8cbccf33511c471e3fa2c43198f51db1fcdcf4c1e66a3de222eed49f9aba5987250ff14205",
+    "evidence/gen2-stateful-conformance-03/SHA512SUMS": "db8a38a41f5f732b42e7b6053778541d7dc8141c4bd4f75e4ee59225974b3cd95d3dc899dac9d4320cd71c629b63db052195b15013a0f6614922262bb5402576",
+    "evidence/gen2-stateful-conformance-03/inputs/plan.json": "74cf11789c67ca94e9c875578774b5a7f0424bc6f31fccd56589c1c3208c5b0e08fb6c49ef4f5776558f88bd4ba099dd417d5449953fd47119518ce000c56bd8",
+    "evidence/gen2-stateful-conformance-03/records/world.json": "5f99a57d8a723c8fd4f4ff839bd1069a5f31c43268f1d0836804ef8384117c70b6e54eb566588ffe6cc06e42fcc4b0f71ee0b71b564479c66ad6e7a2ceb2c991",
+    "evidence/gen2-verifier-conformance-02/MANIFEST.wwip.identity.txt": "c1e3174d8cbe8180c7ad12e6a2d84bfcdcbd05d5e9581dd141134435622d9c8a1e87e39d6788a903f5627913b388dafb7ae7cd230c2e1834474cffd66d852220",
+    "evidence/gen2-verifier-conformance-02/MANIFEST.wwip.json": "97290a3a744710dccd16a4c82e7438f4a48bee0c6051bf2fe7fcd353479754e59478ff42d9e691188af9b75c5d37870c8f446e1dc70b0645e0c71f2b28694026",
+    "evidence/gen2-verifier-conformance-02/SHA512SUMS": "ffa3d2e389045110605ebe83de9c05c6fad95604bf92c251566f92d5bebbc4225c39c069116c7da979f1dbe73a943b9b5e908d5f852a59f3d32355f6fb1df693",
+    "evidence/gen2-verifier-conformance-02/inputs/plan.json": "92f2b39eab1544278b9a3a5aa7314d645346b228e76b029b89406d25a5baafae7021c02f0113408ac950c5676b0fda23bf4c53b6d27d0c96fea64c9e3e99eacd",
+    "evidence/gen2-verifier-conformance-02/records/world.json": "864f4a14fdcb8ef96a3cffd6d059cd2d95300f14e2999df2ded88ceda56aa97e49985112fc3abd4bd1302e439585c2b5999ac29f3eae4dc30cfb9b10acbcf64b",
+    "research/GEN2-DOCUMENTATION-REVIEW-01.md": "824dd0e70b0d5f38dd102ccb96d82f376bb76e9e826030919d8cc4d54e719bbe2263d23234f441a2e0a13990ae3ef8a072d57de87f45dd6152b82cd5830f5cb4",
+    "research/GEN2-STATEFUL-CONFORMANCE-03.md": "650a167dd9aee73d2be64ce4e295a8861fcf0023ac13e40aff6cb8144b8ab0e908b9fa215984624e77c206f243595f968535fcc0ece54cd1442dd1214c2afe57",
+    "research/GEN2-VERIFIER-CONFORMANCE-02.md": "ffbe2386003e40bf11e33250452736d61deb3593e1ee2982f5ae1d8be4a22618e7131d37c8d5a4da848299aee597ca48ffdf92d74a2b50b8e3dbdeef60829a75",
+    "research/gen2-stateful-conformance-03-results.md": "de7c057d82763c9dccb8670e45418783b27a082f92c872f878612531d89297c3043a252392359cbd5ed39fff899128690f18435da6e960f8e420aa21f1a342f7",
+    "research/gen2-verifier-conformance-02-results.md": "d5e9db479d76542cea3326e341a00e267a3b36aea7d1597111b1d457a5c04a9d2a6c68390d77757b71fe7d261d884cb29c3aeb51e53ffb4bac2964602a5a6f2e"
+  }
+}

@@ -25,6 +25,19 @@ and SHA-512 in `exposure/research/MANIFEST.json`, never copied. Each excerpt rec
   All rights reserved. Code Components are licensed under the Revised BSD License; the document is subject to BCP 78
   and the IETF Trust's Legal Provisions Relating to IETF Documents.
 
+## Fonts (recovery/fonts, embedded in recovery/dist/living-recovery.html)
+
+The same Latin subsets of Sora, Manrope and IBM Plex Mono as base64 text, copied from `quantum-lab/fonts` in this
+repository. Each is licensed under the SIL Open Font License 1.1; the licence texts are in
+`recovery/fonts/OFL-Sora.txt`, `OFL-Manrope.txt` and `OFL-IBM-Plex-Mono.txt`.
+
+## WalletWall code reused in recovery/
+
+From its sibling exhibits in this repository, under the same licence: `compareDigests` (`src/integrity.js`), `jcs()`
+(`tools/assemble.mjs`), the research cache and fetch tools (`tools/research-cache.mjs`, `tools/fetch-research.mjs`), the
+local preview (`tools/serve.mjs`), the closed-network preload (`test/no-network-preload.mjs`), the design tokens and
+controls (`src/style.css`), and the six evidence kinds' meanings.
+
 ## WalletWall code reused from elsewhere
 
 - `exposure/src/record-crypto.js`: WalletWall's own code, from the WalletWall website (published here with the

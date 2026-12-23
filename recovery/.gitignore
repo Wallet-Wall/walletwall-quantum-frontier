@@ -1,0 +1,5 @@
+# The research cache: a bare SHA-1 repository holding one pinned commit of walletwall-quantum-lab, prepared by
+# tools/fetch-research.mjs and read offline. Never committed (this repository's objects are SHA-256).
+/.research/
+# What tools/xcheck.mjs writes: results and screenshots of a local browser check.
+/xcheck/
