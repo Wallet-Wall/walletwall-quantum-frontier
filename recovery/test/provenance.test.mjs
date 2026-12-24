@@ -7,25 +7,25 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import reg from '../claims/registry.mjs';
-import { assemble, format, jcs, replay, sha512, typedNumerals } from '../tools/assemble.mjs';
+import { assemble, committedAt, format, jcs, replay, sha512, typedNumerals } from '../tools/assemble.mjs';
 import { ACTS, cellsOf, readVault } from '../tools/derive.mjs';
-import { cacheDir, cacheProblem, commitPresent, readAt } from '../tools/research-cache.mjs';
+import { cacheDir, cacheProblem, commitAt, commitPresent, readAt } from '../tools/research-cache.mjs';
 
 const EX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PINS = JSON.parse(readFileSync(path.join(EX, 'claims', 'pins.json'), 'utf8'));
 const CACHE = cacheDir();
 { const problem = cacheProblem(CACHE); if (problem) throw new Error(`${problem}: run node recovery/tools/fetch-research.mjs`); }
-const BYTES = readAt(CACHE, reg.meta.commit, Object.keys(PINS.files));
+const BYTES = readAt(CACHE, reg.meta.commit, Object.keys(PINS.files)), COMMIT = commitAt(CACHE, reg.meta.commit);
 
 // Assemble the bundle with the registry, the bytes or the pins changed. Bytes: { path: Buffer | text | null }.
-function run({ change = () => {}, bytes = {}, pins = PINS } = {}) {
+function run({ change = () => {}, bytes = {}, pins = PINS, commit = COMMIT } = {}) {
   const r = structuredClone(reg);
   change(r);
   const read = (paths) => new Map(paths.map((p) => [p, p in bytes ? (bytes[p] === null ? null : Buffer.from(bytes[p])) : BYTES.get(p) ?? null]));
-  return assemble({ reg: r, pins, read });
+  return assemble({ reg: r, pins, read, commit });
 }
 const real = run();
-const S03 = 'evidence/gen2-stateful-conformance-03', V02 = 'evidence/gen2-verifier-conformance-02';
+const S03 = 'evidence/gen2-stateful-conformance-03', V02 = 'evidence/gen2-verifier-conformance-02', R04 = 'evidence/gen2-recovery-conformance-04';
 const beat = (r, id) => r.moments.flatMap((m) => m.beats).find((b) => b.id === id);
 const by = (list, id) => list.find((x) => x.id === id);
 const rule = (r, vault, act, phase) => r.rules.find((x) => x.vault === vault && x.act === act && x.when.phases.includes(phase));
@@ -42,11 +42,13 @@ test('the registry holds, claim by claim, against the pinned research', () => {
   assert.equal(real.bundle.moments.flatMap((m) => m.beats).length, 18);
 });
 
-test('the eight situations the exhibit was asked for are there, in order, and rest on the three merged studies', () => {
+test('the eight situations the exhibit was asked for are there, in order, and the page names the four merged studies', () => {
   assert.deepEqual(real.bundle.moments.map((m) => m.scenario), ['Normal operation', 'A lost credential', 'A verifier becoming unavailable', 'Guardians initiating recovery', 'A holder cancelling a request', 'A verifier becoming available again', 'Recovery reaching maturity', 'A recovery request expiring']);
-  assert.deepEqual(real.bundle.studies.map((s) => s.pr), ['28', '29', '32']);
+  assert.deepEqual(real.bundle.studies.map((s) => s.pr), ['28', '29', '32', '34']);
   for (const s of real.bundle.studies) for (const k of ['head', 'landed', 'vault']) assert.match(s[k], /^[0-9a-f]{40}$/, `${s.id} ${k}`);
-  assert.equal(real.bundle.studies[2].landed, reg.meta.commit, 'the page is pinned to the merge of the documentation review');
+  assert.equal(real.bundle.studies[3].landed, reg.meta.commit, 'the page is pinned to the merge of the newest of them');
+  // the scenes are the two first runs' alone
+  for (const b of real.bundle.moments.flatMap((m) => m.beats)) for (const ref of b.basis) assert.match(ref, /^[AB]:/, `${b.id}: ${ref}`);
 });
 
 // ---------------------------------------------------------------- false claims
@@ -65,6 +67,8 @@ const FALSE_CLAIMS = [
   ['a day moved by one', (r) => { by(r.figures, 'day-open').display = '8'; }, /figure day-open: days\(604800\) = 7, the page shows 8/],
   ['a balance changed by one unit', (r) => { by(r.figures, 'after-b-takeover').display = '999,999,001'; }, /figure after-b-takeover: int\(999999000\) = 999,999,000, the page shows 999,999,001/],
   ['a count of takeovers raised by one', (r) => { by(r.figures, 'takeovers').display = '19'; }, /figure takeovers: int\(18\) = 18, the page shows 19/],
+  ['a research cutoff moved by a day', (r) => { by(r.figures, 'cutoff').display = 'December 22, 2026'; }, /figure cutoff: date\(1798061125\) = December 23, 2026, the page shows December 22, 2026/],
+  ['a research cutoff passed off as a measurement', (r) => { by(r.figures, 'cutoff').class = 'measured'; }, /figure cutoff: registered as measured, and its source makes it derived/],
   ['a figure of an unknown kind', (r) => { by(r.figures, 'mint').class = 'certain'; }, /figure mint: unknown class certain/],
   ['a value set before the run, passed off as a measurement', (r) => { by(r.figures, 'delay-w').class = 'measured'; }, /figure delay-w: registered as measured, and its source makes it setting/],
   ['a count passed off as a measurement', (r) => { by(r.figures, 'takeovers').class = 'measured'; }, /figure takeovers: registered as measured, and its source makes it derived/],
@@ -187,6 +191,30 @@ test('a cited file that the pinned commit lacks makes the claims unavailable, no
   assert.equal(r.bundle, null);
 });
 
+// ---------------------------------------------------------------- the research cutoff
+test('the research cutoff is the day of the pinned commit, read from bytes that hash to its name', () => {
+  // by hand, from `git cat-file commit`: the committer line of the pinned commit ends "1798061125 -0700", and that second
+  // is 2026-12-23 21:25:25 UTC
+  const { raw, display, form } = real.bundle.figures.cutoff;
+  assert.deepEqual([raw, display, form], ['1798061125', 'December 23, 2026', 'date']);
+  // the same commit with its time moved on by a day: another commit, whatever the page says
+  const altered = Buffer.from(COMMIT.toString('latin1').replace(/^(committer .*> )\d+/m, (all, who) => who + (Number(raw) + 86400)), 'latin1');
+  assert.ok(!altered.equals(COMMIT), 'the control changes the commit');
+  for (const commit of [altered, Buffer.alloc(0)]) {
+    const r = run({ commit, change: (x) => { by(x.figures, 'cutoff').display = 'December 24, 2026'; } });
+    assert.deepEqual([r.errors, r.bundle], [[`the bytes given for research commit ${reg.meta.commit} do not hash to it`], null]);
+  }
+});
+
+test('the time of a commit comes from its header, never from its message, and nobody\'s address travels with it', () => {
+  const commit = (header, message) => Buffer.from(`tree ${'a'.repeat(40)}\nauthor A <a@example.invalid> 1 +0000\n${header}\n${message}\n`);
+  assert.equal(committedAt(commit('committer B <b@example.invalid> 86400 -0700\n', 'committer C <c@example.invalid> 172800 +0000')), '86400');
+  assert.equal(committedAt(commit('gpgsig x\n', 'committer C <c@example.invalid> 172800 +0000')), '', 'a header without a committer names no time');
+  const people = COMMIT.toString('utf8').match(/[^\s<]+@[^\s>]+/g);
+  assert.ok(people.length, 'positive control: the commit itself names addresses');
+  for (const who of people) assert.ok(!real.canonical.includes(who), 'an address from the commit is in the bundle');
+});
+
 // ---------------------------------------------------------------- the sorting of calls into situations
 const loaded = Object.fromEntries(reg.vaults.map((v) => {
   const dir = reg.studies.find((s) => s.id === v.study).dir, json = (p) => JSON.parse(BYTES.get(`${dir}/${p}`).toString('utf8'));
@@ -206,14 +234,19 @@ test('every call the page carries points at the lab\'s own plan and record of th
   assert.equal(String(n), real.bundle.figures.calls.raw);
 });
 
-test('a cancellation carries how many had been used before it, as the lab recorded that', () => {
+test('every call carries how many cancellations had been used before it, as the lab recorded that', () => {
   const used = {};
+  for (const [id, v] of Object.entries(real.bundle.vaults)) {
+    // the vault's own run, in order: a trial's record holds the count the lab put back, and any other call leaves the next one its count
+    const before = {}; let n = '0';
+    for (const t of loaded[id].world.transitions.filter((x) => x.closure === v.closure)) {
+      before[t.id] = t.restored ? t.restored.challengesUsed : n;
+      const after = !t.restored && t.after && (t.after.closureReports || t.after).challengesUsed; if (after) n = after;
+    }
+    for (const [call, c] of Object.entries(v.calls)) assert.equal(c.used, before[call], `${id}:${call}`);
+  }
   for (const [id, v] of Object.entries(real.bundle.vaults)) for (const [call, c] of Object.entries(v.calls)) {
-    if (c.act !== 'cancelRecovery') { assert.equal(c.used, '', `${id}:${call} is not counted`); continue; }
-    // a trial's record holds the count the lab put back; a call on the vault itself was accepted, and raised the count by one
-    const { restored, after } = at(loaded[id].world, c.world);
-    assert.equal(c.used, restored ? restored.challengesUsed : String(Number((after.closureReports || after).challengesUsed) - 1), `${id}:${call}`);
-    if (c.proper) (used[`${c.used} ${c.outcome === 'ACCEPT' ? 'accepted' : c.outcome}`] ??= []).push(`${id}:${call}`);
+    if (c.act === 'cancelRecovery' && c.proper) (used[`${c.used} ${c.outcome === 'ACCEPT' ? 'accepted' : c.outcome}`] ??= []).push(`${id}:${call}`);
   }
   assert.deepEqual(used['1 accepted'], ['A:r9', 'B:b10'], 'by hand: the two second cancellations');
   assert.equal(used['2 accepted'], undefined, 'and there was never a third');
@@ -221,7 +254,7 @@ test('a cancellation carries how many had been used before it, as the lab record
 });
 
 test('the notes beside the counts hold: what was not a trial moved the vault on, and one seat named twice was refused', () => {
-  assert.equal(by(reg.figures, 'trials').caveat, 'The other calls moved the vault itself on.');
+  for (const id of ['trials', 'later-trials']) assert.deepEqual([/^Of the \{\{[a-z-]+\}\} properly made calls /.test(by(reg.figures, id).meaning), by(reg.figures, id).caveat], [true, 'The others moved the vault itself on.'], id);
   assert.equal(by(reg.figures, 'quorum-w').caveat, 'One seat named twice was refused.');
   for (const [id, v] of Object.entries(real.bundle.vaults)) {
     const kept = Object.values(v.calls).filter((c) => c.proper && ACTS.includes(c.act) && !c.trial);
@@ -306,10 +339,294 @@ test('the state machine is held against what each accepted call left behind', ()
   assert.deepEqual(replay(data, 'A', [], '1000'), ['state machine, A: no accepted call was replayed'], 'an empty replay is not a pass');
 });
 
+// ---------------------------------------------------------------- what a later study adds
+// By hand, from the plans and records of Gen-2 recovery conformance 04: every properly made call of the six acts that meets
+// a doorway the wall leaves dashed. vault:call, seconds since the request (- with none), act, cancellations used by then,
+// outcome, how the last request ended (- while one is on record, or before the first), and whether it was tried on a copy.
+const LATER = `
+dc:a1-cancellation-one-second-before-maturity 604799 cancelRecovery 0 ACCEPT - copy
+dc:k4 1 cancelRecovery 1 ACCEPT - line
+vc:p0-cancellation-with-nothing-recorded - cancelRecovery 0 NoRecovery - copy
+vc:p0-withdrawal-with-nothing-recorded - cancelRecoveryByQuorum 0 NoRecovery - copy
+vc:p1-cancellation-with-the-verifier-dead-in-the-last-live-second 1814399 cancelRecovery 0 ACCEPT - copy
+vc:p1-withdrawal-with-the-verifier-dead-in-the-last-live-second 1814399 cancelRecoveryByQuorum 0 GuardianPqRejected(0) - copy
+vc:p2-spend-in-the-second-of-its-deadline 1010 spend 0 ACCEPT - copy
+vc:p2-cancellation-in-the-second-of-its-deadline 1050 cancelRecovery 0 ACCEPT - copy
+vc:p2-cancellation-one-second-before-maturity 604799 cancelRecovery 0 ACCEPT - copy
+vc:p2-cancellation-at-maturity 604800 cancelRecovery 0 ACCEPT - copy
+vc:p2-cancellation-in-the-last-live-second 1814399 cancelRecovery 0 ACCEPT - copy
+vc:p2-cancellation-at-the-expiry 1814400 cancelRecovery 0 NoRecovery - copy
+vc:p2-withdrawal-in-the-second-of-its-deadline 1060 cancelRecoveryByQuorum 0 ACCEPT - copy
+vc:p2-withdrawal-in-the-last-live-second 1814399 cancelRecoveryByQuorum 0 ACCEPT - copy
+vc:p2-withdrawal-at-the-expiry 1814400 cancelRecoveryByQuorum 0 NoRecovery - copy
+vc:p2-second-replacing-initiation 1070 initiateVerifierRecovery 0 RecoveryLive - copy
+vc:p2-second-replacing-initiation-in-the-last-live-second 1814399 initiateVerifierRecovery 0 RecoveryLive - copy
+vc:p2-second-replacing-initiation-at-the-expiry 1814400 initiateVerifierRecovery 0 VerifierAvailable - copy
+vc:p2-second-ordinary-initiation 1072 initiateRecovery 0 RecoveryLive - copy
+vc:p2-second-ordinary-initiation-in-the-last-live-second 1814399 initiateRecovery 0 RecoveryLive - copy
+vc:p2-second-ordinary-initiation-at-the-expiry 1814400 initiateRecovery 0 ACCEPT - copy
+vc:p2-execution-one-second-before-maturity 604799 executeRecovery 0 TooEarly - copy
+vc:p2-execution-in-the-last-live-second 1814399 executeRecovery 0 ACCEPT - copy
+vc:p2-execution-at-the-expiry 1814400 executeRecovery 0 RecoveryExpired - copy
+vc:p2-spend-at-maturity 604800 spend 0 ACCEPT - copy
+vc:p3-cancellation-after-the-execution - cancelRecovery 0 NoRecovery taken copy
+vc:p4-cancellation-in-the-last-live-second 1814399 cancelRecovery 0 ACCEPT - copy
+vc:p4-cancellation-at-the-expiry 1814400 cancelRecovery 0 NoRecovery - copy
+vc:p4-execution-one-second-before-maturity 604799 executeRecovery 0 TooEarly - copy
+vc:p4-execution-at-the-expiry 1814400 executeRecovery 0 RecoveryExpired - copy
+vc:p5 1814399 executeRecovery 0 ACCEPT - line
+ve:e2-ordinary-initiation 13 initiateRecovery 0 RecoveryLive - copy
+ve:e7-replacing-initiation - initiateVerifierRecovery 1 VerifierAvailable cancelled copy
+ve:e11-spend - spend 2 ACCEPT cancelled copy
+ve:e11-ordinary-initiation - initiateRecovery 2 ACCEPT cancelled copy
+ve:e14-replacing-initiation-in-the-last-live-second 1814399 initiateVerifierRecovery 2 RecoveryLive - copy
+ve:e14-ordinary-initiation-in-the-last-live-second 1814399 initiateRecovery 2 RecoveryLive - copy
+ve:e14-spend-at-the-expiry 1814400 spend 2 ACCEPT - copy
+ve:e14-execution-at-the-expiry 1814400 executeRecovery 2 RecoveryExpired - copy
+ve:e15-spend-at-the-expiry 1814400 spend 2 PqRejected - copy
+ve:e16-spend 1814501 spend 2 ACCEPT - copy
+ve:e17 1814600 initiateRecovery 2 ACCEPT - line
+ve:e17-replacing-initiation 1 initiateVerifierRecovery 2 RecoveryLive - copy
+`.trim().split('\n').map((l) => l.split(' '));
+const OFF_THE_STOPS = ['vc:p2-spend-in-the-second-of-its-deadline 1010', 'vc:p2-cancellation-in-the-second-of-its-deadline 1050', 'vc:p2-withdrawal-in-the-second-of-its-deadline 1060', 'vc:p2-second-replacing-initiation 1070', 'vc:p2-second-ordinary-initiation 1072', 've:e16-spend 1814501', 've:e17 1814600'];
+// By hand, from the same plans and records: the earlier calls that the lab kept and sent again in the vaults the page shows, with
+// nothing in them out of date. The same columns, and last the call that was kept. Two more meet doorways that the wall's own
+// runs had filled.
+const AGAIN = `
+ve:e11-the-same-initiation-sent-again - initiateVerifierRecovery 2 VerifierAvailable cancelled copy e10-replacing-initiation
+ve:e14-the-same-initiation-at-the-expiry 1814400 initiateVerifierRecovery 2 VerifierAvailable - copy e14-replacing-initiation-in-the-last-live-second
+ve:e14-the-same-ordinary-initiation-at-the-expiry 1814400 initiateRecovery 2 ACCEPT - copy e14-ordinary-initiation-in-the-last-live-second
+ve:e15-the-same-initiation-in-the-last-live-second 1814399 initiateVerifierRecovery 2 RecoveryLive - copy e14-replacing-initiation-in-the-last-live-second
+ve:e15-the-same-initiation-at-the-expiry 1814400 initiateVerifierRecovery 2 ACCEPT - copy e14-replacing-initiation-in-the-last-live-second
+ve:e16-the-same-initiation-sent-again 1814502 initiateVerifierRecovery 2 VerifierAvailable - copy e14-replacing-initiation-in-the-last-live-second
+ve:e16-the-same-ordinary-initiation-sent-again 1814503 initiateRecovery 2 ACCEPT - copy e14-ordinary-initiation-in-the-last-live-second
+`.trim().split('\n').map((l) => l.split(' '));
+const AGAIN_AGREE = ['ve:e4-the-same-initiation-sent-again', 've:e8-the-same-initiation-sent-again'];
+const doc = (p) => JSON.parse(BYTES.get(`${R04}/${p}`).toString('utf8'));
+const FILES = { dc: ['inputs/plan-delayed-counted.json', 'records/delayed-counted/world.json'], dz: ['inputs/plan-delayed-zero.json', 'records/delayed-zero/world.json'], vc: ['inputs/plan-verifier.json', 'records/verifier/world.json'], ve: ['inputs/plan-verifier.json', 'records/verifier/world.json'], vz: ['inputs/plan-verifier.json', 'records/verifier/world.json'] };
+
+const asRow = ([ref, c]) => [ref, c.since || '-', c.act, c.used, c.outcome, c.ended || '-', c.trial ? 'copy' : 'line', ...(c.again ? [c.again] : [])].join(' ');
+test('the forty-three observations of the later study are there, each with its vault, its second and its outcome', () => {
+  const calls = Object.entries(real.bundle.later.calls), made = calls.filter(([, c]) => c.again === '');
+  assert.equal(LATER.length, 43);
+  assert.deepEqual(made.map(asRow).sort(), LATER.map((r) => r.join(' ')).sort());
+  for (const [ref, c] of calls) assert.equal(`${c.vault}:`, ref.slice(0, 3), ref);
+  const off = made.filter(([, c]) => c.since !== '' && Number(c.since) > 1000 && !['604799', '604800', '1814399', '1814400'].includes(c.since));
+  assert.deepEqual(off.map(([ref, c]) => `${ref} ${c.since}`).sort(), [...OFF_THE_STOPS].sort(), 'the seven at seconds the wall has no stop for keep their own second');
+});
+
+test('an earlier call that the lab sent again is told apart from the forty-three: seven meet dashed doorways, each named with the call it repeats', () => {
+  const again = Object.entries(real.bundle.later.calls).filter(([, c]) => c.again !== '');
+  assert.equal(AGAIN.length, 7);
+  assert.deepEqual(again.map(asRow).sort(), AGAIN.map((r) => r.join(' ')).sort());
+  assert.deepEqual([...real.agreeAgain].sort(), AGAIN_AGREE);
+  for (const ref of AGAIN_AGREE) assert.ok(!(ref in real.bundle.later.calls) && !real.agree.includes(ref), ref);
+});
+
+// By hand, from the plans and the records: every earlier call that the lab sent again in the vaults of this page, and whether
+// nothing in it was out of date: the key and the verifier that its signatures name, the seats, the nonce, the deadline and, for an
+// act on a request, that very request. The lab refused every one that was.
+const SENT_AGAIN = {
+  A: { 'r3-executed-again': false, 'r8-cancellation-of-the-earlier-request-replayed': false, 'r8-possession-made-for-the-earlier-request': false, 'r11-quorum-cancel-replayed': false, 'r12-initiation-replayed': false, 'r14c-cancellation-signed-for-the-withdrawn-request': false, 'r20-execution-replayed': false },
+  B: { 'b1-earlier-spend-sent-again': true, 'b5-first-initiation-sent-again': false, 'b7-earlier-cancellation-sent-again': false, 'b9-earlier-proof-sent-again': false, 'b12-earlier-spend-sent-again': false, 'b12-earlier-approvals-sent-again': false, 'b12-execution-sent-again': false },
+  ve: Object.fromEntries([...AGAIN.map((r) => r[0]), ...AGAIN_AGREE].map((ref) => [ref.slice(3), true])),
+  vc: {}, dc: {}, dz: {}, vz: {}
+};
+test('an earlier call sent again is never counted as properly made, and it speaks for a moment only if nothing in it was out of date', () => {
+  let good = 0;
+  for (const [id, want] of Object.entries(SENT_AGAIN)) {
+    const again = readVault(loaded[id] || { plan: doc(FILES[id][0]), world: doc(FILES[id][1]), closure: id }).calls.filter((c) => c.again);
+    assert.deepEqual(Object.fromEntries(again.map((c) => [c.id, c.again.good])), want, id);
+    for (const c of again) { assert.equal(c.proper, false, `${id}:${c.id}`); if (c.again.good) good++; else assert.notEqual(c.outcome, 'ACCEPT', `${id}:${c.id}`); }
+  }
+  assert.equal(good, 10);
+  // the approvals kept at b11 name the key and the verifier of that time by their number, and nothing else in them had changed: either number is enough
+  const held = (...names) => {
+    const world = structuredClone(loaded.B.world);
+    for (const t of world.transitions.filter((x) => x.closure === 'ra')) for (const k of ['after', 'afterTrial', 'afterRefusal', 'restored']) for (const n of names) if (t[k] && n in t[k]) t[k][n] = '0';
+    return readVault({ ...loaded.B, world }).calls.find((c) => c.id === 'b12-earlier-approvals-sent-again').again.good;
+  };
+  assert.deepEqual([held('credentialGeneration'), held('verifierGeneration'), held('credentialGeneration', 'verifierGeneration')], [false, false, true]);
+});
+
+test('while a request for a new key alone was on record, the studies hold one call made with the first verifier still in place', () => {
+  // over every vault of the second prototype's contract in both studies, whoever made the call and however
+  const first = [], since = [];
+  for (const { plan, world } of [loaded.B, { plan: doc(FILES.ve[0]), world: doc(FILES.ve[1]) }]) for (const c of plan.closures.filter((k) => k.kind === 'verifierRecovery')) {
+    for (const k of readVault({ plan, world, closure: c.id }).calls) if (k.situation.kind === 'ordinary' && ACTS.includes(k.again ? k.again.act : k.act)) (k.before.verifierGeneration === '0' ? first : since).push(`${c.id}:${k.id}`);
+  }
+  assert.deepEqual(first, ['ve:e17-replacing-initiation']);
+  assert.deepEqual([...new Set(since.map((x) => x.split(':')[0]))], ['ra', 'vz', 'vc'], 'the vaults where all of it came after a replacement: on the wall, left out, and the one the page names');
+  assert.ok(since.length > 20, `positive control: ${since.length} calls after a replacement`);
+});
+
+test('a later observation names its study and its vault, and none of it is among the calls of the wall\'s own runs', () => {
+  const { later, vaults, studies } = real.bundle;
+  assert.equal(studies.find((s) => s.id === later.study).pr, '34');
+  assert.deepEqual(Object.entries(later.vaults).map(([id, v]) => [id, v.of, v.closure, v.plan, v.world]), [
+    ['dc', 'A', 'dc', `${R04}/${FILES.dc[0]}`, `${R04}/${FILES.dc[1]}`], ['vc', 'B', 'vc', `${R04}/${FILES.vc[0]}`, `${R04}/${FILES.vc[1]}`], ['ve', 'B', 've', `${R04}/${FILES.ve[0]}`, `${R04}/${FILES.ve[1]}`]
+  ]);
+  assert.deepEqual(Object.keys(vaults), ['A', 'B'], 'no later vault is one of the wall\'s');
+  assert.deepEqual(Object.values(vaults).map((v) => v.study), ['S03', 'V02']);
+  for (const [ref, c] of Object.entries(later.calls)) {
+    assert.equal(c.of, later.vaults[c.vault].of, ref);
+    for (const v of Object.values(vaults)) assert.ok(!(ref.slice(3) in v.calls), `${ref} is not a call of ${v.closure}`);
+  }
+});
+
+test('every later observation points at the lab\'s own plan and record of it, and its second and count are the record\'s', () => {
+  const trials = { made: 0, again: 0 };
+  for (const [ref, c] of Object.entries(real.bundle.later.calls)) {
+    const [plan, world] = FILES[c.vault].map(doc), step = at(plan, c.plan), t = at(world, c.world);
+    assert.deepEqual([step.id, t.id, t.closure, t.outcome, step.what, Boolean(step.trial)], [ref.slice(3), ref.slice(3), c.vault, c.outcome, c.what, c.trial], ref);
+    // the plan calls it a replay of the call it names, and it is the act of that one
+    const kept = plan.closures.find((k) => k.id === c.vault).script.find((x) => x.id === step.of);
+    assert.deepEqual([c.again, c.act], step.act === 'replay' ? [kept.id, kept.act] : ['', step.act], ref);
+    // what the call met: the state the lab put back for a trial, or what the last call on the vault itself had left
+    const earlier = world.transitions.slice(0, world.transitions.indexOf(t)).filter((x) => x.closure === c.vault && !x.trial && x.after).pop();
+    const left = earlier && (earlier.after.closureReports ? { ...earlier.after.closureReports, ...earlier.after.model } : earlier.after);
+    const count = t.restored ? t.restored.challengesUsed : left.challengesUsed, request = left ? left.request : null;
+    assert.deepEqual([c.used, c.since], [count, request ? String(Number(t.minedAt) - Number(request.initiatedAt)) : ''], ref);
+    if (c.trial) trials[c.again ? 'again' : 'made']++;
+  }
+  assert.deepEqual(trials, { made: 40, again: 7 });
+});
+
+test('what is said of the later study is counted: calls made, agreeing, new, at a stop of the wall, between stops, and left out', () => {
+  // by hand, from the study's plans: 53, 50 and 32 properly made calls of the six acts in dc, vc and ve; 39 and 50 in dz and vz
+  const raw = (id) => real.bundle.figures[id].raw, shown = (id) => real.bundle.figures[id].display;
+  assert.deepEqual(['later-vaults-w', 'later-made', 'later-agree', 'later-new', 'later-at', 'later-off-w', 'later-out'].map(raw), ['3', String(53 + 50 + 32), '92', '43', '36', '7', String(39 + 50)]);
+  // of the 43, by hand: 40 were tried on a copy, and two (dc:k4, ve:e7-replacing-initiation) meet a filled cell of the tables, which tell
+  // neither how many cancellations were used nor how the last request ended
+  assert.deepEqual([raw('later-trials'), raw('later-finer-w')], [String(LATER.filter((r) => r[6] === 'copy').length), '2']);
+  // calls sent again with nothing in them out of date: nine, of which two agree with the wall and seven meet dashed doorways
+  assert.deepEqual(['later-again-w', 'later-again-agree-w', 'later-again-new-w'].map(raw), ['9', '2', '7']);
+  assert.deepEqual(['later-vaults-w', 'later-off-w', 'later-finer-w', 'later-again-w', 'later-again-agree-w', 'later-again-new-w'].map(shown), ['three', 'seven', 'two', 'nine', 'two', 'seven']);
+  assert.equal(real.agree.length, 92);
+  for (const ref of real.agree) assert.ok(!(ref in real.bundle.later.calls), ref);
+});
+
+const later = (r, id) => by(r.later.vaults, id);
+const FALSE_LATER = [
+  ['a count of the newer observations raised by one', (r) => { by(r.figures, 'later-new').display = '44'; }, /figure later-new: int\(43\) = 43, the page shows 44/],
+  ['the calls sent again counted among the newer observations', (r) => { by(r.figures, 'later-new').display = '50'; }, /figure later-new: int\(43\) = 43, the page shows 50/],
+  ['a call sent again too few', (r) => { by(r.figures, 'later-again-w').display = 'eight'; }, /figure later-again-w: word\(9\) = nine, the page shows eight/],
+  ['the seven between the stops counted as six', (r) => { by(r.figures, 'later-off-w').display = 'six'; }, /figure later-off-w: word\(7\) = seven, the page shows six/],
+  ['a count of the later study passed off as a measurement', (r) => { by(r.figures, 'later-new').class = 'measured'; }, /figure later-new: registered as measured, and its source makes it derived/],
+  ['a vault without cancellations set beside one that has two', (r) => { later(r, 'dz').shown = true; }, /later vault dz: its challengeLimit is 0, and vault A has 2/],
+  ['a vault with the wall\'s settings left out in silence', (r) => { later(r, 've').shown = false; }, /later vault ve: left out for allowing no cancellation, and it allows 2/],
+  ['a vault of the later study that the page does not mention', (r) => { r.later.vaults.pop(); }, /study R04 has a vault vz that the page neither shows nor leaves out/],
+  ['a plan of the later study that the page does not read', (r) => { r.later.vaults = r.later.vaults.filter((v) => v.id !== 'dz'); }, /study R04 has a plan inputs\/plan-delayed-zero\.json that the page does not read/],
+  ['a vault of the later study that does not exist', (r) => { later(r, 'dc').id = 'dx'; }, /later vault dx: .*has no closure dx/],
+  ['a vault set beside the other prototype', (r) => { later(r, 'dc').of = 'B'; }, /later vault dc: its contract is VaultPqDelayedRecoveryClosurePrototype, and vault B has VaultPqVerifierRecoveryClosurePrototype/],
+  ['a later study that is not among the studies', (r) => { r.later.study = 'R05'; }, /the later study R05 is not registered/]
+];
+for (const [what, change, reason] of FALSE_LATER) {
+  test(`refused: ${what}`, () => {
+    const { errors } = run({ change });
+    assert.ok(errors.some((e) => reason.test(e)), `expected ${reason}, got:\n${errors.join('\n') || '(no error)'}`);
+  });
+}
+
+// A study's package rewritten around changed files until its bytes, checksums, manifest, identity and pins all agree.
+function resealedIn(dir, changes) {
+  let sums = BYTES.get(`${dir}/SHA512SUMS`).toString('utf8'), manifest = BYTES.get(`${dir}/MANIFEST.wwip.json`).toString('utf8');
+  const bytes = {};
+  for (const [inner, change] of Object.entries(changes)) {
+    const x = JSON.parse(BYTES.get(`${dir}/${inner}`).toString('utf8')); change(x);
+    const now = JSON.stringify(x), h = sha512(Buffer.from(now)), was = PINS.files[`${dir}/${inner}`];
+    assert.ok(sums.includes(was) && manifest.includes(was), `positive control: ${inner} is sealed in the package`);
+    bytes[`${dir}/${inner}`] = now; sums = sums.split(was).join(h); manifest = manifest.split(was).join(h);
+  }
+  Object.assign(bytes, { [`${dir}/SHA512SUMS`]: sums, [`${dir}/MANIFEST.wwip.json`]: manifest, [`${dir}/MANIFEST.wwip.identity.txt`]: `${sha512('walletwall.integrity/0.1/manifest\0' + jcs(JSON.parse(manifest)))}  MANIFEST.wwip.json\n` });
+  return run({ bytes, pins: repin(bytes) }).errors;
+}
+const resealedLater = (changes) => resealedIn(R04, changes);
+const transition = (w, closure, id) => w.transitions.find((t) => t.closure === closure && t.id === id);
+const scripted = (p, closure, id) => p.closures.find((c) => c.id === closure).script.find((s) => s.id === id);
+// one call answered otherwise, in the record and in the plan that expected it
+const answered = (closure, id, outcome) => ({ [FILES[closure][0]]: (p) => { scripted(p, closure, id).expect = outcome; }, [FILES[closure][1]]: (w) => { Object.assign(transition(w, closure, id), { outcome, expect: outcome, storageUnchanged: outcome !== 'ACCEPT' }); } });
+
+test('a later run that contradicts the wall, a rule or itself is refused, even inside a package that is sealed again', () => {
+  assert.deepEqual(resealedLater({ [FILES.dc[1]]: () => {}, [FILES.vc[1]]: () => {} }), [], 'positive control: sealing again changes nothing by itself');
+  const refused = (changes, reason) => { const errors = resealedLater(changes); assert.ok(errors.some((e) => reason.test(e)), `expected ${reason}, got:\n${errors.join('\n') || '(no error)'}`); };
+  // where the wall's own run saw the act accepted
+  refused(answered('dc', 'a1-spend-while-pending', 'PqRejected'), /^dc:a1-spend-while-pending answered PqRejected, and vault A's own run answered ACCEPT at the same moment$/);
+  // where only a document speaks: a cancellation at maturity, with none used, that the rules allow
+  refused(answered('vc', 'p2-cancellation-at-maturity', 'NoRecovery'), /^vc:p2-cancellation-at-maturity answered NoRecovery, and a rule the page prints says allowed$/);
+  refused({ [FILES.vc[1]]: (w) => { transition(w, 'vc', 'p2-execution-one-second-before-maturity').storageUnchanged = false; } }, /^vc p2-execution-one-second-before-maturity: refused, and the storage changed$/);
+  // a takeover that brings money back, in a vault the page shows and in one it leaves out
+  for (const [id, call] of [['vc', 'p4-execution-at-maturity'], ['dz', 'a1-execution-at-maturity']]) refused({ [FILES[id][1]]: (w) => { const t = transition(w, id, call), a = t.afterTrial.closureReports || t.afterTrial; a.assetBalance = String(Number(a.assetBalance) + 1000); } }, new RegExp(`^later vault ${id}: ${id} ${call}: executeRecovery changed the balance by 1000$`));
+  // two later calls at one doorway: the words beside it speak of one
+  refused({ [FILES.vc[1]]: (w) => { transition(w, 'vc', 'p2-cancellation-one-second-before-maturity').minedAt = transition(w, 'vc', 'p2-cancellation-in-the-second-of-its-deadline').minedAt; } }, /^vc:p2-cancellation-one-second-before-maturity: a second later call at the doorway of vc:p2-cancellation-in-the-second-of-its-deadline$/);
+});
+
+test('a call sent again is refused if something in it was out of date, or if it answered otherwise than the wall\'s own run', () => {
+  const refused = (errors, reason) => assert.ok(errors.some((e) => reason.test(e)), `expected ${reason}, got:\n${errors.join('\n') || '(no error)'}`);
+  const repeats = (id, of) => resealedLater({ [FILES.ve[0]]: (p) => { scripted(p, 've', id).of = of; } });
+  refused(resealedLater(answered('ve', 'e4-the-same-initiation-sent-again', 'VerifierAvailable')), /^ve:e4-the-same-initiation-sent-again answered VerifierAvailable, and vault B's own run answered ACCEPT at the same moment$/);
+  // approvals for a nonce that was spent since: the page says that nothing in these calls was out of date
+  refused(repeats('e16-the-same-initiation-sent-again', 'e7-replacing-initiation'), /^ve:e16-the-same-initiation-sent-again: sent again with something in it out of date, and the page says that of none$/);
+  refused(repeats('e16-the-same-ordinary-initiation-sent-again', 'e2-ordinary-initiation'), /^later vault ve: ve e16-the-same-ordinary-initiation-sent-again: accepted when it was sent again, though something in it was out of date$/);
+  refused(repeats('e16-the-same-initiation-sent-again', 'nobody'), /^later vault ve: ve e16-the-same-initiation-sent-again: sent again, and the script has no call nobody before it$/);
+  // the one such call of the wall's own runs meets a doorway that a properly made call had filled
+  const own = (id, outcome) => resealedIn(V02, { 'inputs/plan.json': (p) => { scripted(p, 'ra', id).expect = outcome; }, 'records/world.json': (w) => { Object.assign(transition(w, 'ra', id), { outcome, expect: outcome, storageUnchanged: true }); } });
+  refused(own('b1-earlier-spend-sent-again', 'PqRejected'), /^B:b1-earlier-spend-sent-again: sent again with nothing in it out of date, it answered PqRejected, and its doorway shows ACCEPT$/);
+});
+
+test('a later vault stands beside one of the wall\'s only with the same code and the same settings', () => {
+  const refused = (changes, reason) => { const errors = resealedLater(changes); assert.ok(errors.some((e) => reason.test(e)), `expected ${reason}, got:\n${errors.join('\n') || '(no error)'}`); };
+  const lock = 'inputs/g2r04-verifier-vault.lock.json';
+  refused({ [lock]: (l) => { const k = Object.keys(l.files).find((x) => x.endsWith('/VaultPqVerifierRecoveryClosurePrototype.sol')); l.files[k] = 'a'.repeat(128); } }, /^later vault vc: contracts\/VaultPqVerifierRecoveryClosurePrototype\.sol is not the file that vault B was built from$/);
+  const closure = (p, id) => p.closures.find((c) => c.id === id);
+  refused({ [FILES.vc[0]]: (p) => { closure(p, 'vc').parameters.recoveryDelay.value = '604801'; } }, /^later vault vc: its recoveryDelay is 604801, and vault B has 604800$/);
+  refused({ [FILES.vc[0]]: (p) => { closure(p, 'vc').parameters.probeGas.value = '100000'; } }, /^later vault vc: its probeGas is 100000, and vault B has 3000000$/);
+  refused({ [FILES.dz[0]]: (p) => { closure(p, 'dz').parameters.recoveryExpiry.value = '86400'; } }, /^later vault dz: its recoveryExpiry is 86400, and vault A has 1209600$/);
+  // what a vault was born with is a setting too: the build of its verifier, the verifier itself, what may replace it, and the known answer it is tested with
+  const verifier = (p, id) => by(p.verifiers, id), B40 = 'b'.repeat(40), REAL = '4c370bb5ff90d98e1ce8fb96f867126f0fbb9046';
+  refused({ [FILES.dc[0]]: (p) => { p.verifier.commit = B40; } }, new RegExp(`^later vault dc: its build is ${B40}, and vault A has ${REAL}$`));
+  refused({ [FILES.vc[0]]: (p) => { p.verifier.commit = B40; } }, new RegExp(`^later vault vc: its build is ${B40}, and vault B has ${REAL}$`));
+  refused({ [FILES.vc[0]]: (p) => { verifier(p, 'sc').initially = 'on'; } }, /^later vault vc: its verifier is \{.*"initially":"on".*\}, and vault B has \{.*"initially":"off".*\}$/);
+  refused({ [FILES.vc[0]]: (p) => { verifier(p, 'v2').helper = 'another'; } }, /^later vault vc: its verifier is \{.*another.*\}, and vault B has \{.*primary.*\}$/);
+  refused({ [FILES.vc[0]]: (p) => { closure(p, 'vc').eligible.pop(); } }, /^later vault vc: its eligible is \[.*\], and vault B has \[.*\]$/);
+  refused({ [FILES.vc[0]]: (p) => { closure(p, 'vc').knownAnswer = 'none'; } }, /^later vault vc: its knownAnswer is \["none",.*\], and vault B has \["committed",.*\]$/);
+  refused({ [FILES.vc[0]]: (p) => { p.knownAnswer.message += '/another'; } }, /^later vault vc: its knownAnswer is \[.*known-answer\/message\/another.*\], and vault B has /);
+  // every Solidity file that both studies lock is the same file, by hand from the locks
+  const files = (p) => Object.fromEntries(Object.entries(JSON.parse(BYTES.get(p).toString('utf8')).files).filter(([k]) => k.endsWith('.sol')).map(([k, h]) => [k.slice(41), h]));
+  const [a, b, c, d] = [`${S03}/inputs/g2s03-vault.lock.json`, `${R04}/inputs/g2r04-delayed-vault.lock.json`, `${V02}/inputs/g2v02-vault.lock.json`, `${R04}/${lock}`].map(files);
+  for (const [first, second] of [[a, b], [c, d]]) { const both = Object.keys(first).filter((k) => k in second); assert.ok(both.length > 3, `positive control: ${both.length} files in both locks`); for (const k of both) assert.equal(first[k], second[k], k); }
+});
+
+// The words beside a dashed doorway say that the studies cited hold no such call in a vault with this contract and these settings.
+// The second study has twelve more vaults on the wall's contract, each born with something else. None was called at a moment that
+// the wall leaves dashed, so nobody has to weigh whether "these settings" leaves the right ones out.
+test('no other vault with the contract of one on the wall was called at a moment that the wall leaves dashed, in the wall\'s own studies either', () => {
+  let met = 0, vaults = 0;
+  const minutes = (since) => (since === null || since === '' ? '' : Number(since) <= 1000 ? 0 : Number(since));
+  for (const [id, v] of Object.entries(real.bundle.vaults)) {
+    const { plan, world } = loaded[id], mine = plan.closures.find((c) => c.id === v.closure).contract, calls = Object.values(v.calls).filter((c) => c.proper);
+    for (const c of plan.closures.filter((k) => k.contract === mine && k.id !== v.closure)) {
+      vaults++;
+      for (const k of readVault({ plan, world, closure: c.id }).calls) {
+        const act = k.again ? k.again.act : k.act;
+        if (!ACTS.includes(act) || !(k.proper || (k.again && k.again.good))) continue;
+        met++; assert.ok(calls.some((w) => w.act === act && w.key === k.key && minutes(w.since) === minutes(k.since) && (act !== 'cancelRecovery' || w.used === k.before.challengesUsed)), `${c.id}:${k.id}`);
+      }
+    }
+  }
+  assert.deepEqual([vaults, met], [12, 20]);
+  // moved to day 8, one of them meets a dashed doorway, and the build stops
+  const errors = resealedIn(V02, { 'records/world.json': (w) => { const t = transition(w, 'rs', 's3-execution-while-the-named-replacement-does-not-answer'); t.minedAt = String(Number(t.minedAt) + 86400); } });
+  assert.ok(errors.some((e) => /^rs:s3-execution-while-the-named-replacement-does-not-answer was properly made at a moment that vault B leaves dashed, and the words beside that doorway know of no such call$/.test(e)), errors.join('\n') || '(no error)');
+});
+
 // ---------------------------------------------------------------- the small parts
 test('a sealed value is displayed only in a form it fits', () => {
   assert.deepEqual(['1000000000', '1000', '0'].map((x) => format(x, 'int')), ['1,000,000,000', '1,000', '0']);
   assert.deepEqual([format('604800', 'days'), format('604800', 'dayword'), format('1209600', 'dayword'), format('2', 'word')], ['7', 'seven', 'fourteen', 'two']);
+  // midnight UTC, by hand: 1797984000 is 2026-12-23 00:00:00, whatever the time zone of the machine
+  assert.deepEqual([format('0', 'date'), format('1797983999', 'date'), format('1797984000', 'date')], ['January 1, 1970', 'December 22, 2026', 'December 23, 2026']);
+  assert.deepEqual([format('-1', 'date'), format('', 'date'), format('99999999999999999', 'date')], [null, null, null]);
   assert.deepEqual([format('604799', 'days'), format('604799', 'dayword'), format('-1', 'int'), format('1.5', 'int'), format('99', 'word'), format('7', 'percent'), format(undefined, 'int')], [null, null, null, null, null, null, null]);
 });
 

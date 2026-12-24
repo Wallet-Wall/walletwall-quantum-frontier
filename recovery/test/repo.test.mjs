@@ -188,10 +188,25 @@ test('the design document gives the measures the page is built with', () => {
   for (const [said, code, built] of [
     ['1178 px or more', css, '@container wall (min-width:1178px)'], ['712 to 1177 px', css, '@container wall (min-width:712px) and (max-width:1177.98px)'], ['less than 712 px', css, '@container wall (max-width:711.98px)'],
     ['A brick takes 180 ms', css, 'transition:transform 180ms'], ['slides to its new day in 140 ms', css, '--fast:140ms'], ['ends at the window\'s edge', css, 'overflow-x:clip}'], ['all of them start within 340 ms', css, 'calc(var(--o,0)*340ms)'], ['520 ms after the first starts', css, 'background-color 0s 520ms'], ['a third of a day', here('src/model.js'), '< DAY / 3'], ['up to 1,000 seconds', here('src/model.js'), 'FIRST = 1000;'], ['A stone\'s journey takes 440 ms', wall, 'duration: 440'],
-    ['three days past the end', here('src/model.js'), 'LAST_DAY = 24']
+    ['three days past the end', here('src/model.js'), 'LAST_DAY = 24'], ['A window lower than 420 px has no room to spare', css, '@media (min-height:420px){\n  .now{position:sticky;top:0'], ['A wall with two storeys, in a window of up to 500 px in height', css, '@media (max-height:500px){.elev{--n:6}}'], ['six courses high', css, '@container wall (max-width:711.98px){\n  .elev{--n:6']
   ]) assert.ok(design.includes(said) && code.includes(built), `${said} / ${built}`);
   // only the wall cuts off what is beyond the window; the page as a whole never hides that something is too wide
-  assert.equal((css.match(/overflow-x:(?:clip|hidden)/g) || []).length, 1); assert.doesNotMatch(css, /(?:html|body)[^{}]*\{[^}]*overflow/);
+  assert.equal((css.match(/overflow-x:(?:clip|hidden)/g) || []).length, 1); assert.doesNotMatch(css, /(?:html|body)[^{}]*\{[^}]*overflow(?!-anchor:)/);
+});
+
+// Where the words of a doorway stand, and what may not move because of them, is what the browser check requires (look, steady).
+test('the documents say where the words of a doorway stand, and that nothing the reader touches moves', () => {
+  const design = here('DESIGN.md').replace(/\s+/g, ' '), readme = here('README.md').replace(/\s+/g, ' ');
+  for (const must of ['The answer, the allowance and the two buttons stay at the top of the window', 'The page measures how tall they are, and keeps just that room free below them', 'right under the storey of that doorway, and go with the choice', '**What the reader touches stays where it is.**', 'the first doorway in sight', 'they come there in the order of focus and of reading as well', 'the button keeps it'])
+    assert.ok(design.includes(must), `DESIGN.md: ${must}`);
+  for (const must of ['They stay in sight while the wall scrolls, except in a window lower than 420 pixels', 'with just the room kept free below them that they need', 'the words of the chosen doorway close under its storey, for the keyboard', 'move on the screen by more than a pixel', 'the doorway has to be in sight, and where the wall has storeys the first line of its words as well', 'a phone held sideways'])
+    assert.ok(readme.includes(must), `README.md: ${must}`);
+  assert.doesNotMatch(design, /On a phone the answer, the allowance|On a narrow screen the answer/);
+  // one rule for the two layouts with storeys: every storey but the last has room for the words under it
+  assert.deepEqual([...here('src/style.css').matchAll(/scroll-(?:padding|margin)-top:([^;}]+)/g)].map((m) => m[1]), ['16px', 'calc(var(--bar) + 12px)', 'calc(4px - var(--bar))']);
+  const css = here('src/style.css'), part = (size) => css.slice(css.indexOf(`@container wall (${size}`), css.indexOf('\n}', css.indexOf(`@container wall (${size}`)));
+  assert.match(part('min-width:712px'), /\n  \.bay--guardians\{--words:under\}/);
+  assert.match(part('max-width:711.98px'), /\n  \.bay--holder,\.bay--guardians\{--words:under\}/);
 });
 
 test('the README says what the browser check covers, engine by engine', () => {
@@ -204,10 +219,37 @@ test('the README says what the browser check covers, engine by engine', () => {
 test('both documents say what a doorway stands for: one moment, and never the days between two calls', () => {
   for (const [f, must] of [['README.md', 'Each doorway is one act at one moment'], ['README.md', 'even where the rules would allow the act'], ['README.md', 'Where a rule speaks of the act, the page writes "The rules allow it" or "The rules refuse it" under the dashed doorway'], ['README.md', 'the time since a request and, in the second prototype, the verifier'], ...['README.md', 'DESIGN.md'].map((f) => [f, 'With no request no clock runs, and the situation is the moment']),
     ['DESIGN.md', 'One doorway, one moment.'], ['DESIGN.md', 'While a request is on record, a doorway is open or bricked up only at a second at which the lab tried the act'], ['DESIGN.md', 'a rule is not a result'],
-    ['README.md', 'for a cancellation, how many had been used before it'], ...['README.md', 'DESIGN.md'].flatMap((f) => [[f, 'Cancel stands only for calls made with the same number used'], [f, 'from day 7 until day 21 begins. That width is a setting, not a result']]), ['DESIGN.md', 'The words beside the wall then say that it stands for that second only, and while another doorway is chosen, "Measured at this second" stands under it'], ['DESIGN.md', 'The words of a doorway are announced when it is chosen, and again if the request moves and they change while the sentence does not'], ['README.md', 'numbers the keys and the verifiers as a scene uses them'], ['DESIGN.md', 'the label says "later on"']]) assert.ok(here(f).replace(/\s+/g, ' ').includes(must), `${f}: ${must}`);
+    ['README.md', 'how many cancellations had been used before it'], ...['README.md', 'DESIGN.md'].flatMap((f) => [[f, 'Cancel stands only for calls made with the same number used'], [f, 'from day 7 until day 21 begins. That width is a setting, not a result']]), ['DESIGN.md', 'The words beside the wall then say that it stands for that second only, and while another doorway is chosen, "Measured at this second" stands under it'], ['DESIGN.md', 'The words of a doorway are announced when it is chosen, and again if the request moves and they change while the sentence does not'], ['README.md', 'numbers the keys and the verifiers as a scene uses them'], ...['README.md', 'DESIGN.md'].map((f) => [f, 'their evidence says where a call was made with another number used']), ...['README.md', 'DESIGN.md'].map((f) => [f, 'how many cancellations are left until the next takeover']), ['README.md', 'It is an allowance, not a permission'], ['DESIGN.md', 'An allowance is not a permission'], ['DESIGN.md', 'the label says "later on"']]) assert.ok(here(f).replace(/\s+/g, ' ').includes(must), `${f}: ${must}`);
   for (const f of ['README.md', 'DESIGN.md']) assert.doesNotMatch(here(f).replace(/\s+/g, ' '), /keeps the answer|in the same phase|stays open|accepted in that situation/, f);
+  // the cancellations belong to the moment: where they alone set the wall apart from a call, the words beside a dashed doorway say so
+  for (const f of ['README.md', 'DESIGN.md']) assert.ok(here(f).replace(/\s+/g, ' ').includes('Where that alone sets a dashed doorway apart from a call the lab made at the same moment, the words beside it say so.'), f);
+  // whose calls: the wall is replayed against the two runs on it, and a day "the lab did not try" is one without a call in them
+  const readme = here('README.md').replace(/\s+/g, ' ');
+  for (const must of ['reads the sealed records of the two studies behind the wall, and for step 6 those of a later one', 'stay dashed even where a nearby call exists', 'replays the model against every properly made call of the two runs on the wall that was accepted', 'dashed on each day without a call in that vault\'s run', 'It also refuses digits typed into the text']) assert.ok(readme.includes(must), `README.md: ${must}`);
+  assert.doesNotMatch(readme, /sealed records of both studies|refuses typed figures|each day the lab did not try/);
+  assert.match(here('tools/build.mjs').replace(/\n\/\/ /g, ' '), /replayed against every accepted call of the two runs on the wall/);
   // with a lost key "Nobody holds key 1." stands under a dashed doorway, and that is the page's premise, not a rule
   for (const f of ['README.md', 'src/page.html']) { const text = here(f).replace(/\s+/g, ' '); assert.match(text, /A rule written under a dashed doorway comes from the documents\. It is not a result\./, f); assert.doesNotMatch(text, /(what stands|what is written) under (it|a dashed doorway) is a rule/i, f); }
+});
+
+// A newer study called other vaults with the same contracts. The documents say what the page does with that and what it does
+// not, and their counts and their day are those of the page's data.
+test('both documents say that the wall shows one run, that a later study fills no doorway, and up to which day it holds', () => {
+  const data = JSON.parse(here('dist/recovery-data.json')), shown = (id) => data.figures[id].display, flat = (f) => here(f).replace(/\s+/g, ' '), readme = flat('README.md'), design = flat('DESIGN.md');
+  for (const must of [`The day it was made, ${shown('cutoff')} (UTC), is the research cutoff`, `Its ${shown('later-new')} calls that meet a dashed doorway are listed on the page, each with its study, its vault and its second`, 'They fill no doorway, belong to no scene, and are never joined with another run', `${shown('later-off-w').replace(/^s/, 'S')} of them were made at seconds for which the wall has no stop`,
+    '"Accepted in another vault" or "Refused in another vault"', 'listed under the tables. A dashed doorway may name one, and none fills a doorway |', 'compares the contract files and the settings', 'stops if one of its calls contradicts a doorway or a rule',
+    // with the key lost the caption can say that instead, and an earlier call sent again is not one of the 43
+    'or "Nobody holds key 1" where the key is lost and the act would need it', `The lab also sent ${shown('later-again-w')} earlier calls again in one of those vaults, while nothing in them had gone out of date`, `${shown('later-again-new-w').replace(/^s/, 'S')} of these meet dashed doorways, which name them in the same way`, `the other ${shown('later-again-agree-w')} had the same answer as the wall's own run`,
+    // where the page names the day, one by one; the captions, the cells of the tables and PROVENANCE.md do not
+    'The introduction, the text over the tables, the limits, the kinds of evidence, the ledger and the words beside every dashed doorway name that day', 'been replaced once, and so it was in the later study\'s vault vc. With the first verifier still in place the studies hold one such call, made to vault ve', 'and the second has no such act',
+    'It says "Not measured here" if a later study made such a call to another vault', 'its verifier and what may replace it included', 'No other vault of the two studies behind the wall that has the same contract was called at a moment that the wall leaves dashed',
+    // the day stands in six kinds of statement; what is short does without it, and the README says so
+    'The answer over the wall, the line about a request that was moved and the captions under the doorways are short and do not repeat it']) assert.ok(readme.includes(must), `README.md: ${must}`);
+  for (const must of ['**One wall, one run.**', 'The outline is that of any other dashed doorway', '"Not measured here"', '"Refused in another vault"', 'have no mark on the rail', 'With the key lost, "Nobody holds key 1" stays in that place', 'the words beside the wall call it a repeat', `${shown('later-off-w').replace(/^s/, 'S')} of the calls and two of the repeats were made at seconds between the stops of the rail`]) assert.ok(design.includes(must), `DESIGN.md: ${must}`);
+  // a pixel is all that a mark on the rail could show of them: a day is 32 pixels at the most
+  const between = (c) => Number(c.since) > 1000 && Number(c.since) % 86400 && (Number(c.since) + 1) % 86400, off = Object.values(data.later.calls).filter(between).map((c) => Number(c.since));
+  assert.deepEqual([Object.values(data.later.calls).filter((c) => !c.again && between(c)).length, off.length], [7, 9]);
+  assert.ok(off.every((t) => (t % 86400) / 86400 * 32 < 0.5)); assert.ok(design.includes('less than half a pixel'));
 });
 
 // The build looks for one of a few words in the quotation behind a rule. That is less than telling a rule from a report, and

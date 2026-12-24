@@ -17,8 +17,8 @@
 
 const meta = {
   repository: 'Wallet-Wall/walletwall-quantum-lab',
-  commit: 'dc12b82a8af9678d3f873fcb255c2aa91e807dab',
-  note: 'Public main at the merge of walletwall-quantum-lab#32; it contains #28 and #29.'
+  commit: '9561c7e49a141c39e483ad863e36af6518926c44',
+  note: 'Public main at the merge of walletwall-quantum-lab#34; it contains #28, #29 and #32.'
 };
 
 // The six kinds and their meanings are the Living Exhibit's, word for word; "here" says how this page uses each.
@@ -28,7 +28,7 @@ const classes = [
   { id: 'published', word: 'published', meaning: 'Taken as published from a standard, a draft standard or a paper: normative tables, published estimates, algorithmic upper bounds.', here: 'Not used on this page: the signature schemes are named, and nothing is claimed about them.' },
   { id: 'derived', word: 'derived', meaning: 'Arithmetic by the lab on published or measured figures. It is as good as its inputs.', here: 'Here: sorting the calls into situations, turning seconds into days, comparing balances before and after. This page did that arithmetic, on the lab\'s sealed figures.' },
   { id: 'conditional', word: 'conditional', meaning: 'Holds only under stated assumptions: a resource model\'s output, a depth limit, or a rule change that is proposed or scheduled but not in force.', here: 'Here: the lost key. It is a premise of this page; the studies script who signs, not why.' },
-  { id: 'unresolved', word: 'open', meaning: 'An unresolved research question. No figure is claimed.', here: 'Here: every doorway marked Not measured, even where a rule is written under it, and the decisions that belong to the Vault\'s owner. A doorway marked Open on the wall is something else: an act the lab saw accepted.' }
+  { id: 'unresolved', word: 'open', meaning: 'An unresolved research question. No figure is claimed.', here: 'Here: every dashed doorway, even where a rule is written under it, and the decisions that belong to the Vault\'s owner. Not measured means that the studies cited here have no call for that moment that was properly made, or sent again with nothing in it out of date, in a vault with the same contract and settings. Not measured here means that they have one, made to another vault (research cutoff: {{cutoff}}). The moment includes whether a cancellation is left, and for Cancel how many were used. A doorway marked Open on the wall is something else: an act the lab saw accepted.' }
 ];
 
 // The Living Exhibit's Latin subsets, by the SHA-512 of the decoded bytes. SIL Open Font License 1.1 (texts in fonts/).
@@ -42,9 +42,10 @@ const fonts = [
 const S03 = 'research/GEN2-STATEFUL-CONFORMANCE-03.md';
 const V02 = 'research/GEN2-VERIFIER-CONFORMANCE-02.md';
 const REV = 'research/GEN2-DOCUMENTATION-REVIEW-01.md';
-const S03R = 'research/gen2-stateful-conformance-03-results.md', V02R = 'research/gen2-verifier-conformance-02-results.md';
+const R04 = 'research/GEN2-RECOVERY-CONFORMANCE-04.md';
+const S03R = 'research/gen2-stateful-conformance-03-results.md', V02R = 'research/gen2-verifier-conformance-02-results.md', R04R = 'research/gen2-recovery-conformance-04-results.md';
 
-// The three merged pull requests this page rests on. head: the last commit of the pull request; landed: where it reached
+// The four merged pull requests this page rests on. head: the last commit of the pull request; landed: where it reached
 // the Lab's main. record: the study; results: the tables generated from its sealed records.
 const studies = [
   { id: 'S03', pr: '28', title: 'Gen-2 stateful conformance 03', record: S03, results: S03R, dir: 'evidence/gen2-stateful-conformance-03',
@@ -55,37 +56,69 @@ const studies = [
     gives: 'The second prototype: a recovery that can also replace a verifier that does not answer.' },
   { id: 'REV', pr: '32', title: 'Gen-2 documentation review 01', record: REV, results: '', dir: '',
     head: '7265f53ee45d7667c40e1388f9987859215ffa27', landed: 'dc12b82a8af9678d3f873fcb255c2aa91e807dab', vault: 'abe413870b9d1dc3df5f42ef4332b0188a222a3a',
-    gives: 'What the Vault\'s corrected documents now say, set against the two studies, and what remains unmeasured.' }
+    gives: 'What the Vault\'s corrected documents now say, set against the two studies, and what was unmeasured when it was written.' },
+  { id: 'R04', pr: '34', title: 'Gen-2 recovery conformance 04', record: R04, results: R04R, dir: 'evidence/gen2-recovery-conformance-04',
+    head: 'f8997f5b0903cd0966821bf9553587dcebcf81f1', landed: '9561c7e49a141c39e483ad863e36af6518926c44', vault: 'bd930014c24757731b08d77d62d16adc765432b6',
+    gives: 'Later runs of both prototypes in other vaults. They decide no doorway and no scene here, and are listed apart.' }
 ];
 
-// The two vaults on the wall. replaces: whether guardians can also name a new verifier.
+// The two vaults on the wall: one run each. replaces: whether guardians can also name a new verifier. plan, world, lock: the
+// files of the study's sealed package that hold the scripted calls, what was recorded, and the code the vault was built from.
 const vaults = [
-  { id: 'A', study: 'S03', closure: 'recovery', order: 'First prototype', name: 'Delayed recovery', replaces: false, silence: false,
+  { id: 'A', study: 'S03', closure: 'recovery', plan: 'inputs/plan.json', world: 'records/world.json', lock: 'inputs/g2s03-vault.lock.json', order: 'First prototype', name: 'Delayed recovery', replaces: false, silence: false,
     line: 'It keeps the verifier it was born with, so the wall has no doorway for a new one.' },
-  { id: 'B', study: 'V02', closure: 'ra', order: 'Second prototype', name: 'Verifier-independent recovery', replaces: true, silence: true,
+  { id: 'B', study: 'V02', closure: 'ra', plan: 'inputs/plan.json', world: 'records/world.json', lock: 'inputs/g2v02-vault.lock.json', order: 'Second prototype', name: 'Verifier-independent recovery', replaces: true, silence: true,
     line: 'It can name a new verifier together with a new key. The lab saw that refused while the one in place answered.' }
 ];
+
+// The vaults of a later study, each set beside the one on the wall with the same contract. Their calls never open or shut a
+// doorway and stand in no scene: each run stays its own. Where a properly made call meets a moment that the wall leaves dashed,
+// it is named there with its study, its vault and its second. shown: the vault has the wall's settings. The others allow no
+// cancellation, which is another rule, so their calls are left out and only counted. The build proves both, reads every vault
+// of the study's plans, and refuses a call that contradicts a doorway or a rule.
+const DELAYED = { plan: 'inputs/plan-delayed-counted.json', world: 'records/delayed-counted/world.json', lock: 'inputs/g2r04-delayed-vault.lock.json' };
+const VERIFIER = { plan: 'inputs/plan-verifier.json', world: 'records/verifier/world.json', lock: 'inputs/g2r04-verifier-vault.lock.json' };
+const later = { study: 'R04', vaults: [
+  { id: 'dc', of: 'A', shown: true, ...DELAYED },
+  { id: 'vc', of: 'B', shown: true, ...VERIFIER },
+  { id: 've', of: 'B', shown: true, ...VERIFIER },
+  { id: 'dz', of: 'A', shown: false, ...DELAYED, plan: 'inputs/plan-delayed-zero.json', world: 'records/delayed-zero/world.json' },
+  { id: 'vz', of: 'B', shown: false, ...VERIFIER }
+] };
 
 // ---------------------------------------------------------------- figures
 const LOCAL = 'A test setting on a local simulated chain. It is admitted nowhere and describes no deployed vault.';
 const figures = [
+  { id: 'cutoff', display: 'December 23, 2026', class: 'derived', labLabel: 'Derived', meaning: 'The research cutoff: the day, in UTC, on which the research commit behind this page was made. "Not measured" speaks of the studies cited here, up to that day.', caveat: 'What the lab has published since is not on this page.', source: { commit: 'committer', form: 'date' } },
   { id: 'delay-w', display: 'seven', class: 'setting', labLabel: 'input (experimental parameter)', meaning: 'Days between a recorded request and the first second it can be carried out, in both prototypes.', caveat: LOCAL, source: { parameter: 'recoveryDelay', form: 'dayword' } },
   { id: 'day-open', display: '7', class: 'setting', labLabel: 'input (experimental parameter)', meaning: 'The day the wait is over, counted from the request.', caveat: LOCAL, source: { parameter: 'recoveryDelay', form: 'days' } },
-  { id: 'window-w', display: 'fourteen', class: 'setting', labLabel: 'input (experimental parameter)', meaning: 'Days the new key then has to take over, by the rules of both prototypes.', caveat: LOCAL, source: { parameter: 'recoveryExpiry', form: 'dayword' } },
+  { id: 'window-w', display: 'fourteen', class: 'setting', labLabel: 'input (experimental parameter)', meaning: 'Days the new key has to take over once the wait is over, by the rules of both prototypes.', caveat: LOCAL, source: { parameter: 'recoveryExpiry', form: 'dayword' } },
   { id: 'day-close', display: '21', class: 'derived', labLabel: 'Derived', meaning: 'The day the request runs out, counted from the request: the wait plus the window.', caveat: LOCAL, source: { sum: ['recoveryDelay', 'recoveryExpiry'], form: 'days' } },
   { id: 'limit-w', display: 'two', class: 'setting', labLabel: 'input (experimental parameter)', meaning: 'Cancellations the holder has until the next takeover, in both prototypes.', caveat: LOCAL, source: { parameter: 'challengeLimit', form: 'word' } },
   { id: 'mint', display: '1,000,000,000', class: 'setting', labLabel: 'input', meaning: 'Units of a mock asset each vault held at birth.', caveat: 'A made-up asset on a local simulated chain.', source: { mint: true, form: 'int' } },
   { id: 'unit', display: '1,000', class: 'setting', labLabel: 'input', meaning: 'Units each scripted spend sent out.', caveat: 'A made-up asset on a local simulated chain.', source: { vault: 'B', call: 'b1', step: 'amount', form: 'int' } },
   { id: 'after-a', display: '999,999,000', class: 'measured', labLabel: 'Measured', meaning: 'Units in the first prototype\'s vault after its first recorded spend.', caveat: LOCAL, source: { vault: 'A', call: 'r16', after: 'assetBalance', form: 'int' } },
   { id: 'after-b', display: '999,999,000', class: 'measured', labLabel: 'Measured', meaning: 'Units in the second prototype\'s vault after its first spend.', caveat: LOCAL, source: { vault: 'B', call: 'b1', after: 'assetBalance', form: 'int' } },
-  { id: 'after-b-takeover', display: '999,999,000', class: 'measured', labLabel: 'Measured', meaning: 'Units in the same vault after a takeover installed a new key and a new verifier.', caveat: LOCAL, source: { vault: 'B', call: 'b12', after: 'assetBalance', form: 'int' } },
-  { id: 'after-b-next', display: '999,998,000', class: 'measured', labLabel: 'Measured', meaning: 'Units in the same vault after the new key made its first spend.', caveat: LOCAL, source: { vault: 'B', call: 'b13', after: 'assetBalance', form: 'int' } },
+  { id: 'after-b-takeover', display: '999,999,000', class: 'measured', labLabel: 'Measured', meaning: 'Units in the second prototype\'s vault after a takeover installed a new key and a new verifier.', caveat: LOCAL, source: { vault: 'B', call: 'b12', after: 'assetBalance', form: 'int' } },
+  { id: 'after-b-next', display: '999,998,000', class: 'measured', labLabel: 'Measured', meaning: 'Units in the second prototype\'s vault after a takeover and the first spend by the new key.', caveat: LOCAL, source: { vault: 'B', call: 'b13', after: 'assetBalance', form: 'int' } },
   { id: 'takeovers', display: '18', class: 'derived', labLabel: 'Derived', meaning: 'Accepted takeovers in the first study\'s recovery vault and the second study\'s {{vaults-w}} recovery vaults. The recorded balance was the same before and after every one.', caveat: 'A count over the scripted calls only.', source: { effect: 'takeovers', form: 'int' } },
   { id: 'vaults-w', display: 'thirteen', class: 'derived', labLabel: 'Derived', meaning: 'Recovery vaults of the second study, all on the same contract, born with different settings and verifiers.', caveat: 'One of them, the main one, is on the wall.', source: { effect: 'vaults', form: 'word' } },
-  { id: 'spends', display: '16', class: 'derived', labLabel: 'Derived', meaning: 'Accepted spends in the same vaults. Each lowered the recorded balance by the same amount; no accepted call raised it.', caveat: 'A count over the scripted calls only.', source: { effect: 'spends', form: 'int' } },
+  { id: 'spends', display: '16', class: 'derived', labLabel: 'Derived', meaning: 'Accepted spends in the first study\'s recovery vault and the second study\'s {{vaults-w}} recovery vaults. Each lowered the recorded balance by the same amount; no accepted call raised it.', caveat: 'A count over the scripted calls only.', source: { effect: 'spends', form: 'int' } },
   { id: 'calls', display: '267', class: 'derived', labLabel: 'Derived', meaning: 'Scripted calls to the two vaults on the wall, apart from switching the test verifier on and off.', caveat: 'Finite, in one order.', source: { count: 'calls', form: 'int' } },
-  { id: 'filled', display: '119', class: 'derived', labLabel: 'Derived', meaning: 'Of those, the properly made calls of the six acts. They alone decide what a doorway shows.', caveat: 'The rest were changed on purpose, for example by leaving out a signature or sending an earlier call again, or were about who sits as a guardian.', source: { count: 'filled', form: 'int' } },
-  { id: 'trials', display: '79', class: 'derived', labLabel: 'Derived', meaning: 'Of those, the calls tried on a copy of the vault that was then thrown away.', caveat: 'The other calls moved the vault itself on.', source: { count: 'trials', form: 'int' } },
+  { id: 'filled', display: '119', class: 'derived', labLabel: 'Derived', meaning: 'Properly made calls of the six acts to the two vaults on the wall. These alone decide what a doorway shows.', caveat: 'The other calls to them were changed on purpose, for example by leaving out a signature, or were earlier calls sent again, or were about who sits as a guardian.', source: { count: 'filled', form: 'int' } },
+  { id: 'trials', display: '79', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{filled}} properly made calls of the six acts to the two vaults on the wall, those tried on a copy of the vault that was then thrown away.', caveat: 'The others moved the vault itself on.', source: { count: 'trials', form: 'int' } },
+  { id: 'later-vaults-w', display: 'three', class: 'derived', labLabel: 'Derived', meaning: 'Vaults of the later study that match one on the wall: the same contract and the same settings.', caveat: 'Vaults of their own: none of their runs is on the wall.', source: { later: 'vaults', form: 'word' } },
+  { id: 'later-made', display: '135', class: 'derived', labLabel: 'Derived', meaning: 'Properly made calls of the six acts in the {{later-vaults-w}} vaults of the later study that match one on the wall.', caveat: 'Finite, in the orders the lab scripted.', source: { later: 'made', form: 'int' } },
+  { id: 'later-agree', display: '92', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-made}} properly made calls in the later study\'s vaults that match one on the wall, those that fall on a doorway the wall\'s own runs had measured. Every one had the same answer.', caveat: 'The same moment in another vault. It adds nothing to the doorway.', source: { later: 'agree', form: 'int' } },
+  { id: 'later-new', display: '43', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-made}} properly made calls in the later study\'s vaults that match one on the wall, those that fall on a doorway the wall leaves dashed.', caveat: 'Each is named with its vault, and the doorway stays dashed.', source: { later: 'fresh', form: 'int' } },
+  { id: 'later-at', display: '36', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-new}} properly made calls of the later study at dashed doorways, those made with no request, in the first minutes, or at a second where the wall has a stop.', caveat: 'A count over the scripted calls only.', source: { later: 'at', form: 'int' } },
+  { id: 'later-off-w', display: 'seven', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-new}} properly made calls of the later study at dashed doorways, those made at a second between the stops of the wall.', caveat: 'Each keeps its own second and is folded into no stop.', source: { later: 'off', form: 'word' } },
+  { id: 'later-trials', display: '40', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-new}} properly made calls of the later study at dashed doorways, those tried on a copy of the vault that was then thrown away.', caveat: 'The others moved the vault itself on.', source: { later: 'trials', form: 'int' } },
+  { id: 'later-finer-w', display: 'two', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-new}} properly made calls of the later study at dashed doorways, those that meet a filled cell of the tables.', caveat: 'The tables tell neither how many cancellations were used nor how the last request ended. For these calls the wall does.', source: { later: 'finer', form: 'word' } },
+  { id: 'later-again-w', display: 'nine', class: 'derived', labLabel: 'Derived', meaning: 'Repeats in the later study\'s vaults that match one on the wall: earlier calls of the six acts that the lab sent again, unchanged and with nothing in them out of date.', caveat: 'A call sent again is not counted as properly made.', source: { later: 'again', form: 'word' } },
+  { id: 'later-again-agree-w', display: 'two', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-again-w}} repeats in the later study\'s vaults that match one on the wall, those that fall on a doorway the wall\'s own runs had measured. Every one had the same answer.', caveat: 'A repeat is an earlier call sent again. It adds nothing to the doorway.', source: { later: 'againAgree', form: 'word' } },
+  { id: 'later-again-new-w', display: 'seven', class: 'derived', labLabel: 'Derived', meaning: 'Of the {{later-again-w}} repeats in the later study\'s vaults that match one on the wall, those that fall on a doorway the wall leaves dashed.', caveat: 'A repeat is an earlier call sent again. Each is named with its vault, and the doorway stays dashed.', source: { later: 'againNew', form: 'word' } },
+  { id: 'later-out', display: '89', class: 'derived', labLabel: 'Derived', meaning: 'Properly made calls of the six acts in the vaults of the later study that allow no cancellation. This page leaves them out.', caveat: 'Allowing none is another setting than the wall\'s.', source: { later: 'out', form: 'int' } },
   { id: 'seats-w', display: 'three', class: 'setting', labLabel: 'input', meaning: 'Guardian seats each vault was born with, in both prototypes.', caveat: LOCAL, source: { seats: true, form: 'word' } },
   { id: 'quorum-w', display: 'two', class: 'derived', labLabel: 'Derived', meaning: 'Guardian seats that signed each guardians\' call the lab saw accepted, in both prototypes.', caveat: 'One seat named twice was refused.', source: { quorum: true, form: 'word' } }
 ];
@@ -147,6 +180,14 @@ const quotes = [
   { id: 'n-2', file: REV, line: '294', quote: 'After the credential\'s cancellation, and at the second of an expiry, with the verifier answering.' },
   { id: 'admitted', file: REV, line: '518-519', quote: 'The Vault\'s recorded status of the Generation-2 closures, `GEN2_NOT_ADMITTED`, is not touched by anything here.' },
   { id: 'reviewed-32', file: REV, line: '535-536', quote: 'The review of section 14 was made by an AI reviewer, in two passes. It is not an audit, and the corrections made after its second pass were not read again by a reviewer.' },
+  { id: 'later-same', file: R04, line: '47-48', quote: 'Both contracts are the same Git objects as at the pins of Gen-2 stateful conformance 03 and Gen-2 verifier conformance 02.' },
+  { id: 'later-five', file: R04, line: '7', quote: 'Five vaults, two of the delayed recovery closure and three of the verifier-independent one, taken through 299 calls at set seconds on a local simulated EVM with synthetic keys.' },
+  { id: 'unedited', file: R04, line: '36-37', quote: 'The review is not edited: it says what was on record when it was written.' },
+  { id: 'guardians-first', file: R04, line: '162', quote: '`rotateGuardians` (delayed closure only)' },
+  { id: 'status-34', file: R04, line: '5', quote: 'It is not a production claim and it admits nothing: no selection, no deployment, no change to any admission state.' },
+  { id: 'finite-34', file: R04, line: '32', quote: 'These are statements about 299 calls in the orders scripted. No finite script shows a statement about every call.' },
+  { id: 'reviewed-34', file: R04, line: '264-265', quote: 'One AI reviewer that had taken no part in the work read this record, the handoff, the generated tables and the edits to the project\'s index files, and then the corrected text once more. It is not an audit.' },
+  { id: 'corrected-34', file: R04, line: '269', quote: 'The corrections of the second read were not read again.' },
   { id: 'owner', file: REV, line: '306', quote: 'All are the Vault owner\'s and all were already named by the Vault\'s own documents.' },
   { id: 'open-1', file: REV, line: '308', quote: 'whether a replacing request is tested again at execution' },
   { id: 'open-2', file: REV, line: '308-309', quote: 'whether a count is the right form of the classical cancellation bound' },
@@ -326,7 +367,7 @@ const moments = [
     { id: 'cancel-2', cta: 'Ask again, cancel again', by: ['initiateVerifierRecovery', 'cancelRecovery'], focus: 'initiateVerifierRecovery',
       state: st('B', 'silent', null, { spent: ['1'], used: '2', ended: 'cancelled' }), doors: doors(N, N, N, N, O, N),
       answer: 'The guardians asked again, and the holder stopped that too.',
-      say: 'That was the last cancellation until the next takeover. The lab then tried another request, and it was accepted. The rest of the wall is not measured here.',
+      say: 'That was the last cancellation until the next takeover. The lab then tried another request, and it was accepted. The rest of the wall was not measured at this moment, with both cancellations used.',
       basis: ['B:b9', 'B:b10', 'B:b11'], quotes: ['cancel'] },
     { id: 'cancel-3', cta: 'The guardians ask once more', by: ['initiateVerifierRecovery'], focus: 'cancelRecovery',
       state: st('B', 'silent', replacing('0'), { spent: ['1'], used: '2' }), doors: doors(N, X, N, X, N, N),
@@ -401,4 +442,4 @@ const cases = [
 
 const decisions = ['open-1', 'open-2', 'open-3', 'open-4', 'open-5', 'open-6'];
 
-export default { meta, classes, fonts, studies, vaults, figures, quotes, acts, rules, reasons, moments, gaps, cases, decisions };
+export default { meta, classes, fonts, studies, vaults, later, figures, quotes, acts, rules, reasons, moments, gaps, cases, decisions };

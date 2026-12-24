@@ -10,7 +10,7 @@
 %%FONTS%%
 %%STYLE%%
 </style>
-<noscript><style>.moments,.deck,.pick,.btn,.lk,.needs tr>:last-child{display:none}</style></noscript>
+<noscript><style>.moments,.deck,.pick,.btn,.lk,.needs tr>:last-child,.later-t tr>:last-child{display:none}</style></noscript>
 </head>
 <body>
 <a class="skip" href="#stage">Skip to the wall</a>
@@ -27,7 +27,7 @@
 <section class="stage" id="stage" aria-labelledby="h1">
   <div class="wrap">
     <h1 id="h1">When something goes wrong, who can still act?</h1>
-    <p class="lede">A vault is an account with rules about who may act: a holder with a key, and {{v:seats-w}} guardians, any {{v:quorum-w}} of whom can name a new key. Each doorway is one act at one moment: open if WalletWall's Quantum Lab saw it accepted then, bricked up if the lab saw it refused, dashed if it was not measured, even where the rules would allow it. Both vaults here are experimental prototypes on a simulated chain.</p>
+    <p class="lede">A vault is an account with rules about who may act: a holder with a key, and {{v:seats-w}} guardians, any {{v:quorum-w}} of whom can name a new key. Each doorway is one act at one moment in one vault: open if WalletWall's Quantum Lab saw it accepted, bricked up if the lab saw it refused, dashed if not measured (research cutoff: {{v:cutoff}}), even where the rules would allow it. Both vaults here are experimental prototypes on a simulated chain.</p>
     <nav class="moments still" id="moments" aria-label="Eight moments">
 %%MOMENTS%%
       <p class="moment-n" id="moment-n" aria-hidden="true">%%MOMENT%%</p>
@@ -36,6 +36,7 @@
 
   <div class="now"><div class="wrap now-in">
     <p class="answer" id="answer">%%ANSWER%%</p>
+    <p class="left" id="left"><span id="left-n">%%LEFT%%</span><span class="left-x"> until the next takeover. Only the Cancel doorway shows if a cancellation was accepted at this moment.</span></p>
     <div class="deck">
       <button type="button" class="btn" id="back">Back</button>
       <button type="button" class="btn btn--primary" id="next">Next</button>
@@ -97,6 +98,7 @@
     <div class="pick" id="pick">
       <h2 class="pick-h" id="pick-h"></h2>
       <p><b id="pick-is"></b> <span id="pick-why"></span></p>
+      <p id="pick-left" hidden></p>
       <p id="pick-needs"></p>
       <p class="pick-e"><button type="button" class="btn" id="do" hidden></button><button type="button" class="lk" id="pick-ev">Show the evidence</button></p>
     </div>
@@ -108,7 +110,7 @@
     <div>
       <h2 id="h-money">Getting <span class="wall">control</span> back is not getting money back</h2>
       <p>A takeover changes whose signatures the vault obeys. It is not a transfer.</p>
-      <p>Across the {{v:takeovers}} takeovers the lab saw accepted in its recovery vaults, the recorded balance was the same before and after every one. Each of the {{v:spends}} spends accepted there lowered it by {{v:unit}} units, and no accepted call raised it.</p>
+      <p>Across the {{v:takeovers}} takeovers the lab saw accepted in the recovery vaults of the two studies behind the wall, the recorded balance was the same before and after every one. Each of the {{v:spends}} spends accepted there lowered it by {{v:unit}} units, and no accepted call raised it.</p>
       <p>After a takeover the old key's spends were refused. {{c:installed}} Later the guardians named that key, it took over, and its spend was accepted. {{c:named-again}} No call the lab made brought back what that key had already sent.</p>
       <p>{{tag:derived}} <span class="note">from balances the lab recorded. The asset is made up.</span></p>
     </div>
@@ -132,7 +134,7 @@
     <h2 id="h-needs">What each <span class="wall">act</span> needs</h2>
     <p class="narrow">A signature of the older kind stands on its own. One of the newer kind has to be checked by a verifier, so an act that needs it stops when that verifier does. Before the guardians can name a new verifier, the second prototype tests whether the one in place still answers. {{c:tested}} It tests at the request, not at the takeover: the lab saw a takeover replace a verifier that was answering again. {{c:nobody}}</p>
     <table class="needs stack">
-      <thead><tr><th scope="col">Act</th><th scope="col">Signatures</th><th scope="col">Checked by</th><th scope="col">When the lab saw it accepted</th><th scope="col">Evidence</th></tr></thead>
+      <thead><tr><th scope="col">Act</th><th scope="col">Signatures</th><th scope="col">Checked by</th><th scope="col">When the lab saw it accepted in these two vaults</th><th scope="col">Evidence</th></tr></thead>
       <tbody>
 %%NEEDS%%
       </tbody>
@@ -143,8 +145,35 @@
 <section class="sec" id="tried" aria-labelledby="h-tried">
   <div class="wrap">
     <h2 id="h-tried">What the lab <span class="wall">tried</span></h2>
-    <p class="narrow">The lab made {{v:calls}} calls to these two vaults. Of those, {{v:filled}} were properly made calls of the six acts, and they alone fill these tables. The others were changed on purpose, for example by leaving out a signature or sending an earlier call again, or they were about who sits as a guardian. Of the {{v:filled}}, {{v:trials}} were tried on a copy of the vault that was then thrown away. {{c:trial}} Sorting the calls into situations is this page's work; the outcomes are the lab's. Each row is one moment. A filled cell stands for the calls made then and for no other time; a dashed one means that no properly made call of that act is on record for that moment.</p>
+    <p class="narrow">The lab made {{v:calls}} calls to these two vaults. Of those, {{v:filled}} were properly made calls of the six acts, and they alone fill these tables. The others were changed on purpose, for example by leaving out a signature, or were earlier calls sent again, or were about who sits as a guardian. Of the {{v:filled}}, {{v:trials}} were tried on a copy of the vault that was then thrown away. {{c:trial}} Sorting the calls into situations is this page's work; the outcomes are the lab's. Each row is one moment. A filled cell stands for the calls made then and for no other time; a dashed one means that no properly made call of that act is on record for that moment in that vault's run (research cutoff: {{v:cutoff}}).</p>
 %%TRIED%%
+    <h3 class="sub-h" id="h-later">What a later study adds</h3>
+    <p class="narrow">A later study ran the same two contracts again. {{c:later-same}} {{q:later-five}} {{c:later-five}} Of these, {{v:later-vaults-w}} have the same settings as the vaults on the wall. In them the lab made {{v:later-made}} properly made calls of the six acts. Of those, {{v:later-agree}} fall on doorways that the wall's own runs had filled, and every one had the same answer. The other {{v:later-new}} fall on doorways that are dashed on the wall, and they are listed here. For {{v:later-finer-w}} of them the tables above show a filled cell: the tables tell neither how many cancellations were used nor how the last request ended, and for these calls the wall does. Some meet situations that the lab's own review had named as not on record. {{q:unedited}} {{c:unedited}}</p>
+    <p class="narrow">Each of these vaults is a run of its own, so no doorway and no scene on this page uses its calls, and no two runs are joined. Where a listed call meets a dashed doorway, the doorway stays dashed, and the words of that doorway say what another vault answered. The lab tried {{v:later-trials}} of the {{v:later-new}} on a copy of the vault that was then thrown away; the evidence says which. The remaining vaults of that study allow no cancellation at all. That is a different setting from the wall's, so their {{v:later-out}} properly made calls of the six acts are left out.</p>
+    <p class="narrow">Of the {{v:later-new}}, {{v:later-off-w}} were made at seconds for which the wall has no stop. Each keeps its own second. Those of day 0 came after the first minutes, which end here at %%FIRST%% seconds; those of day {{v:day-close}} came after its first second.</p>
+    <table class="later-t stack">
+      <thead><tr><th scope="col">Act</th><th scope="col">When</th><th scope="col">Situation</th><th scope="col">Outcome there</th><th scope="col">Study and vault</th><th scope="col">Evidence</th></tr></thead>
+      <tbody>
+%%LATEROFF%%
+      </tbody>
+    </table>
+    <details class="more"><summary>The other {{v:later-at}} calls, vault by vault</summary>
+      <table class="later-t stack">
+        <thead><tr><th scope="col">Act</th><th scope="col">When</th><th scope="col">Situation</th><th scope="col">Outcome there</th><th scope="col">Study and vault</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+%%LATERAT%%
+        </tbody>
+      </table>
+    </details>
+    <p class="narrow">In one of these vaults the lab also sent {{v:later-again-w}} earlier calls again, unchanged, while nothing in them had gone out of date. This page calls each of them a repeat and does not count it as properly made, so they are not among the {{v:later-made}}. Of these repeats, {{v:later-again-agree-w}} fall on doorways that the wall's own runs had filled, and had the same answer. The other {{v:later-again-new-w}} fall on dashed doorways. The words of those doorways name them, and each keeps its own second.</p>
+    <details class="more"><summary>The {{v:later-again-new-w}} repeats at dashed doorways</summary>
+      <table class="later-t stack">
+        <thead><tr><th scope="col">Act</th><th scope="col">When</th><th scope="col">Situation</th><th scope="col">Outcome there</th><th scope="col">Study and vault</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+%%LATERAGAIN%%
+        </tbody>
+      </table>
+    </details>
   </div>
 </section>
 
@@ -160,12 +189,12 @@
         <h3 class="sub-h">What this page does not show</h3>
         <ul class="lim">
           <li>That either contract is correct or safe. Of the first, the lab writes: {{q:not-shown-28}} {{c:not-shown-28}} Of the second: {{q:not-shown}} {{c:not-shown}}</li>
-          <li>A product. {{c:status-28}} {{c:status}} Both vaults are experimental prototypes on a local simulated chain. {{c:simulated-28}} {{c:simulated}} The Vault's own status for them stays GEN2_NOT_ADMITTED. {{c:admitted}}</li>
-          <li>Every order of events. {{q:finite}} {{c:finite}}</li>
-          <li>One uninterrupted run. Each scene is a set of situations the lab reached in one long scripted run per vault. The page puts them in its own order and numbers the keys and the verifiers as a scene uses them. In the second prototype, what follows a request for a new key alone was tried only after the verifier had been replaced once. Many calls were tried on a copy of the vault that was then thrown away; the evidence says which.</li>
-          <li>Every moment. The lab tried the first minutes after a request and the seconds around day {{v:day-open}} and day {{v:day-close}}, not the days between. The stop at day 0 stands for the calls of the first minutes after the request. At every other stop a filled doorway stands for one second. Take over is drawn as wide as the days the vault sets for it, from day {{v:day-open}} until day {{v:day-close}} begins. That width is a setting, not a result. With no request no clock runs, and a filled doorway stands for the situation. The holder's cancellations are counted, so Cancel stands only for calls made with the same number used. The other doorways tell only whether one is left. A rule written under a dashed doorway comes from the documents. It is not a result.</li>
+          <li>A product. {{c:status-28}} {{c:status}} {{c:status-34}} Both vaults are experimental prototypes on a local simulated chain. {{c:simulated-28}} {{c:simulated}} The Vault's own status for them stays GEN2_NOT_ADMITTED. {{c:admitted}}</li>
+          <li>Every order of events. {{q:finite}} {{c:finite}} Of its later runs the lab writes: {{q:finite-34}} {{c:finite-34}}</li>
+          <li>One uninterrupted run. Each scene is a set of situations the lab reached in one long scripted run per vault. The page puts them in its own order and numbers the keys and the verifiers as a scene uses them. The cancellations that are left are counted the same way. In the second prototype's run, what follows a request for a new key alone was tried only after the verifier had been replaced once, and so it was in the later study's vault vc. With the first verifier still in place the studies cited here hold one such call, made to vault ve (research cutoff: {{v:cutoff}}). Many calls were tried on a copy of the vault that was then thrown away; the evidence says which.</li>
+          <li>Every moment. The lab tried the first minutes after a request and moments close to the beginning of day {{v:day-open}} and of day {{v:day-close}}, not the days between. The stop at day 0 stands for the calls of the first minutes after the request, up to %%FIRST%% seconds. At every other stop a filled doorway stands for one second. Take over is drawn as wide as the days the vault sets for it, from day {{v:day-open}} until day {{v:day-close}} begins. That width is a setting, not a result. With no request no clock runs, and a filled doorway stands for the situation. The holder's cancellations are counted, so Cancel stands only for calls made with the same number used. The other doorways tell only whether one is left, and their evidence says where a call was made with another number used. A rule written under a dashed doorway comes from the documents. It is not a result.</li>
           <li>How a verifier really fails. Here a test verifier fails every call. {{c:outage}}</li>
-          <li>Replacing the guardians. In the first prototype the outcome depended on who was being seated, so one doorway could not show it honestly. In the second it was not tried.</li>
+          <li>Replacing the guardians. In the first prototype the outcome depended on who was being seated, so one doorway could not show it honestly. The second prototype has no such act. {{c:guardians-first}}</li>
           <li>One vault that does everything. These are two separate prototypes, and no vault that combines them is shown here.</li>
           <li>Real people, keys or money. The keys were made for the tests and the asset is made up.</li>
         </ul>
@@ -184,7 +213,7 @@
 <section class="sec" id="ledger" aria-labelledby="h-ledger">
   <div class="wrap">
     <h2 id="h-ledger">The <span class="wall">ledger</span></h2>
-    <p class="narrow">This page explains published research and measures nothing itself. The counts and comparisons it marks as derived are its own work. The research all comes from one commit of the lab's public repository: <a class="cite hash" href="%%REPO%%">%%COMMIT%%</a></p>
+    <p class="narrow">This page explains published research and measures nothing itself. The counts and comparisons it marks as derived are its own work. The research all comes from one commit of the lab's public repository, made on {{v:cutoff}} (UTC). That day is the research cutoff: what the lab published later is not on this page. The build reads the day from the commit itself: <a class="cite hash" href="%%REPO%%">%%COMMIT%%</a></p>
     <h3 class="sub-h">Studies</h3>
     <table class="studies stack">
       <thead><tr><th scope="col">Study</th><th scope="col">What it gives this page</th><th scope="col">Pinned to</th></tr></thead>
@@ -192,7 +221,7 @@
 %%STUDIES%%
       </tbody>
     </table>
-    <p class="note">Each study says how it was reviewed: by an AI reviewer, which is not an audit. Some later changes were not read again. {{c:reviewed-28}} {{c:reviewed-29}} {{c:reviewed-32}}</p>
+    <p class="note">Each study says how it was reviewed: by an AI reviewer, which is not an audit. Some later changes were not read again. {{c:reviewed-28}} {{c:reviewed-29}} {{c:reviewed-32}} {{c:reviewed-34}} {{c:corrected-34}}</p>
     <div class="two">
       <div>
         <h3 class="sub-h">Kinds of evidence</h3>

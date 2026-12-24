@@ -18,7 +18,7 @@
   --ground:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='56' viewBox='0 0 112 56'%3E%3Cg fill='none' stroke='%23B99568' stroke-width='1' stroke-opacity='.5'%3E%3Cpath d='M0 .5H112M0 28.5H112M.5 0V28M56.5 0V28M28.5 28V56M84.5 28V56'/%3E%3C/g%3E%3C/svg%3E");
 }
 *{box-sizing:border-box;min-width:0;scrollbar-width:thin}
-html{scroll-padding-top:16px;scrollbar-color:var(--char) var(--paper);background:var(--paper);-webkit-text-size-adjust:100%}
+html{--bar:160px;scroll-padding-top:16px;overflow-anchor:none;scrollbar-color:var(--char) var(--paper);background:var(--paper);-webkit-text-size-adjust:100%}
 ::-webkit-scrollbar{width:8px;height:8px;background:var(--paper)}
 ::-webkit-scrollbar-thumb{background:var(--char);border:2px solid var(--paper);border-radius:0}
 ::-webkit-scrollbar-thumb:hover{background:var(--terra)}
@@ -98,17 +98,20 @@ h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);le
 .lk:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
 
 /* ---------- the answer, and the next step ---------- */
-.now{margin-top:8px;background:var(--paper)}
-.now-in{display:flex;align-items:center;justify-content:space-between;gap:14px 40px;min-height:66px}
+.now{padding:8px 0 9px;background:var(--paper);border-bottom:1px solid var(--rule)}
+.now-in{display:grid;grid-template:minmax(66px,auto) auto/minmax(0,1fr) auto;align-items:end;gap:4px 40px}
 .answer{font:600 clamp(20px,2vw,27px)/1.22 var(--display);color:var(--terra-ink);letter-spacing:-.01em;text-wrap:balance}
-.deck{display:flex;gap:10px;flex:none}
+.deck{display:flex;gap:10px;grid-area:1/2}
+/* what is left of a count, as text: a drawn level would look like something on the wall */
+.left{grid-area:2/1/auto/-1;font:500 14px/20px var(--text);color:var(--ink-2)}
+#left-n{color:var(--ink-solid);font-weight:600}
 
 /* ---------- the wall ----------
    --u is one day on the rail and one brick on the wall; --h is a course; --n is how many courses a doorway is high.
    The rows are shared by every bay, so lintels, thresholds and the rail always line up. The wall runs the full width of
    the page: --edge is the first column, which brings the first doorway flush with the text above it. */
 /* As wide as the window, and it ends there. What travels on the wall may pass that edge for a moment, and a phone would answer a page wider than its window by zooming out. */
-.elev-c{container:wall/inline-size;margin-top:10px;overflow-x:clip}
+.elev-c{container:wall/inline-size;overflow-x:clip}
 .elev{--w:calc(min(100cqw,1440px) - 2*var(--m));--edge:calc((100cqw - var(--w))/2);--u:24px;--h:14px;--n:12;--sw:64px;position:relative;isolation:isolate;display:grid}
 @supports (width:round(down,1px,1px)){.elev{--u:round(down,calc(var(--w)/44),1px);--h:round(down,calc(var(--u)/2),1px)}}
 .mass{z-index:-1;grid-column:1/-1;background:var(--char)}
@@ -162,7 +165,7 @@ h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);le
 .door[data-s="absent"] .door-n,.door[data-s="absent"] .sigs{visibility:hidden}
 .door[data-vacant] .way{background:var(--stone)}
 .door-s{padding:9px 4px 10px 0;font:500 14px/19px var(--text);color:var(--ink-2);position:relative}
-.door-s b{display:block;font-weight:700;color:var(--ink-solid);white-space:nowrap}
+.door-s b{display:block;font-weight:700;color:var(--ink-solid)} /* "Not measured here" is wider than a narrow doorway, and breaks before "here" */
 .door-s::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--ink-solid);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--fast) var(--ease-out)}
 .door[data-on] .door-s::before{transform:none}
 .door-b{all:unset;box-sizing:border-box;position:absolute;inset:0;z-index:1;cursor:pointer;pointer-events:auto} /* above the bricks: a doorway bricked up can still be pressed */
@@ -237,16 +240,19 @@ h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);le
 
 /* two storeys: holder and guardians above, the rail and its gate below */
 @container wall (min-width:712px) and (max-width:1177.98px){
-  .elev{--n:10;grid-template-columns:var(--edge) repeat(26,var(--u)) minmax(0,1fr);grid-template-rows:auto auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto auto 60px calc(var(--h) + 22px) 14px auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto}
+  .elev{--n:10;grid-template-columns:var(--edge) repeat(26,var(--u)) minmax(0,1fr);grid-template-rows:auto auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto auto auto 60px calc(var(--h) + 22px) 14px auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto}
   @supports (width:round(down,1px,1px)){.elev{--u:min(32px,round(down,calc(var(--w)/26),1px))}}
-  .mass--1{grid-row:1/7}.mass--2{grid-row:9/17}.mass--3{display:none}
+  .mass--1{grid-row:1/7}.mass--2{grid-row:10/18}.mass--3{display:none}
   .ver{grid-column:2/-2;grid-row:1;padding:18px 0 16px}
-  .bay--holder{grid-column:2/span 9;grid-row:2/8}.bay--guardians{grid-column:13/span 14;grid-row:2/8}.bay--gate{grid-column:2/span 26;grid-row:9/18}
+  .bay--holder{grid-column:2/span 9;grid-row:2/8}.bay--guardians{grid-column:13/span 14;grid-row:2/8}.bay--gate{grid-column:2/span 26;grid-row:10/19}
   .bay--holder .ins,.bay--guardians .ins{grid-column:1/-1;grid-row:1}
   .bay--holder .door,.bay--guardians .door{grid-row:2/7}
   #d-spend{grid-column:1/span 4}#d-cancelRecovery{grid-column:6/span 4}
   #d-cancelRecoveryByQuorum{grid-column:1/span 4}#d-initiateRecovery{grid-column:6/span 4}#d-initiateVerifierRecovery{grid-column:11/span 4}
   .ground{grid-column:2/-2;grid-row:8;padding-bottom:14px}
+  .bay--guardians{--words:under}
+  .bay+.pick{grid-row:9}
+  @media (max-height:500px){.elev{--n:6}} /* a phone held sideways: as low as upright */
   .rail{grid-column:2/span 24;grid-row:1/3}
   .bay--gate .ins{grid-column:9/span 14;grid-row:4}
   #d-executeRecovery{grid-column:9/span 14;grid-row:5/10}
@@ -254,15 +260,17 @@ h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);le
 
 /* three storeys on a phone: holder, guardians, gate; each stands on its own strip of paper */
 @container wall (max-width:711.98px){
-  .elev{--n:6;--u:10px;--h:14px;--g:12px;grid-template-columns:calc(var(--edge) - var(--g)) repeat(3,minmax(0,1fr)) calc(var(--edge) - var(--g));column-gap:var(--g);grid-template-rows:auto auto 14px 20px calc(var(--n)*var(--h)) auto auto auto auto 14px 20px calc(var(--n)*var(--h)) auto 58px calc(var(--h) + 22px) auto 14px 20px calc(var(--n)*var(--h)) auto}
+  .elev{--n:6;--u:10px;--h:14px;--g:12px;grid-template-columns:calc(var(--edge) - var(--g)) repeat(3,minmax(0,1fr)) calc(var(--edge) - var(--g));column-gap:var(--g);grid-template-rows:auto auto 14px 20px calc(var(--n)*var(--h)) auto auto auto auto auto 14px 20px calc(var(--n)*var(--h)) auto auto 58px calc(var(--h) + 22px) auto 14px 20px calc(var(--n)*var(--h)) auto}
   @supports (width:round(down,1px,1px)){.elev{--u:round(down,calc((var(--w) - var(--sw))/24),1px)}}
   .c{--u:28px}
   .c:nth-child(n+7){display:none}
-  .mass--1{grid-row:1/6}.mass--2{grid-row:8/13}.mass--3{grid-row:14/20}
+  .mass--1{grid-row:1/6}.mass--2{grid-row:9/14}.mass--3{grid-row:16/22}
   .ver{grid-column:2/-2;grid-row:1;padding:14px 0 12px}
   .ver .track{max-width:none}
   .bay{grid-column:2/-2}
-  .bay--holder{grid-row:2/7}.bay--guardians{grid-row:8/14}.bay--gate{grid-row:14/21}
+  .bay--holder{grid-row:2/7}.bay--guardians{grid-row:9/15}.bay--gate{grid-row:16/23}
+  .bay--holder,.bay--guardians{--words:under}
+  .bay--holder+.pick{grid-row:8}.bay--guardians+.pick{grid-row:15}
   .ins-t{font-size:16px}
   .door-n{font-size:14px;padding:0 0 8px}
   .door-s{font-size:13px;line-height:17px;padding-bottom:12px}
@@ -282,8 +290,10 @@ h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);le
 /* ---------- what happened, and the doorway chosen ---------- */
 .strip{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:8px clamp(28px,5vw,80px);margin-top:14px;padding-bottom:clamp(36px,5vw,64px)}
 .told{border-top:1px solid var(--rule);padding-top:14px}
+.told:only-child{grid-column:1/-1} /* while the words of the doorway stand in the wall */
 .told-t{max-width:62ch}
 .told-e,.pick-e{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-top:4px}
+#told-k:empty{display:none}
 #told-k{display:flex;flex-wrap:wrap;gap:0 14px}
 .sig-key{display:flex;flex-wrap:wrap;gap:2px 28px;margin-top:12px;font:400 14px/1.6 var(--text);color:var(--ink-2)}
 .sig-key li{display:flex;align-items:baseline}
@@ -293,6 +303,8 @@ h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);le
 .pick p{max-width:62ch}
 .pick-e{margin-top:10px}
 .pick .btn[hidden]{display:none}
+/* Where the wall has storeys, the words stand on the paper under the storey of their doorway. A bay marked --words has room for them there, and app.js moves them. */
+.elev>.pick{grid-column:2/-2;margin-bottom:26px}
 
 /* ---------- below the wall ---------- */
 .sec{border-top:1px solid var(--rule);padding:clamp(36px,5vw,72px) 0}
@@ -312,8 +324,8 @@ tbody th{font-weight:600;color:var(--ink-solid)}
 .bal thead .num{font-family:var(--text)}
 .bal .hot th,.bal .hot td{border-top-color:var(--ink-solid);border-bottom:1px solid var(--ink-solid)}
 .who{display:block;font:400 14px/1.45 var(--text);color:var(--ink-2)}
-.needs{margin-top:22px}
-.needs .lk{padding:0}
+.needs,.later-t{margin-top:22px}
+.needs .lk,.later-t .lk{padding:0}
 .needs .sigs{display:flex;margin:5px 0 7px}
 .tried{min-width:1080px;font-size:14px;margin-top:10px}
 .tried tbody th{font-weight:500;color:var(--ink);line-height:1.3;padding-top:0;padding-bottom:0;vertical-align:middle}
@@ -384,8 +396,7 @@ dialog::backdrop{background:rgba(43,43,46,.62)}
 @media (max-width:860px){
   .moments{gap:0 20px}
   .strip,.two{grid-template-columns:minmax(0,1fr)}
-  .strip{gap:26px}
-  .pick{order:-1}
+  .strip{gap:26px;--words:first}
   .cases li{grid-template-columns:minmax(0,1fr);padding:16px 0}
   .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .stack,.stack tbody,.stack tr,.stack td,.stack tbody th{display:block}
@@ -406,22 +417,23 @@ dialog::backdrop{background:rgba(43,43,46,.62)}
   .chap .stop{min-height:44px;padding:14px 0 6px}
   .chap .stop-n{margin:0;font-size:14px}
   .chap:first-child .chap-l{white-space:nowrap}
-  .now{margin-top:6px;border-bottom:1px solid var(--rule)}
+  .now{margin-top:6px;padding:0}
   .now-in{display:block;min-height:0;padding-top:10px;padding-bottom:10px}
   .answer{font-size:20px;min-height:2.44em}
+  .left{margin-top:4px;font-size:13px;line-height:18px}
+  .left-x{display:none} /* beside the wall it is said again when Cancel is chosen */
   .deck{margin-top:10px}
   .deck .btn{padding:8px 14px;font-size:15px}
   #next{flex:1}
-  .elev-c{margin-top:0}
   .top-nav a{padding-top:12px;padding-bottom:12px}
   .pins{grid-template-columns:minmax(0,1fr);gap:0}
   .pins dt{margin-top:8px}
 }
-/* The answer stays in view above the wall, at most 197px high in every sentence a reader can reach. What gets the focus stops below it; a link to a section does not need the room. */
-@media (max-width:760px) and (min-height:420px){
+/* The answer and the allowance stay in view above the wall and the words below it. What gets the focus stops below them: --bar is how tall they are, and app.js keeps it up to date. A link to a section does not need the room. A window lower than 420px has none to spare. */
+@media (min-height:420px){
   .now{position:sticky;top:0;z-index:5}
-  html{scroll-padding-top:200px}
-  .stage,.sec{scroll-margin-top:-184px}
+  html{scroll-padding-top:calc(var(--bar) + 12px)}
+  .stage,.sec{scroll-margin-top:calc(4px - var(--bar))}
 }
 .still *,.still *::before{transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

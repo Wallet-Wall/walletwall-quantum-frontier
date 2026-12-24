@@ -1,6 +1,6 @@
-// Derive, from the sealed records of two published studies, who could act in each situation the lab reached.
+// Derive, from the sealed records of published studies, who could act in each situation the lab reached.
 //
-// Nothing here is typed from a document. For one vault of each study this file reads the sealed plan (who signs what,
+// Nothing here is typed from a document. For one vault of a study this file reads the sealed plan (who signs what,
 // at which block time) and the sealed world record (what the vault answered, and its state), and files every call under
 // the situation it was made in:
 //
@@ -9,13 +9,17 @@
 //   its kind            ordinary | replacing                     (replacing: it also names a new verifier)
 //   cancellations       left | spent                             (spent: the holder's count is at the limit)
 //
-// A cancellation also keeps how many had been used before it, because the vault counts them.
+// Every call also keeps how many cancellations had been used before it: the vault counts them.
 //
 // A call fills a cell only when it was properly made: the right parties, distinct seats in order, current nonce, a
 // deadline not yet passed, and nothing the plan changed on purpose. A refusal of a badly made call says nothing about
 // whether the act was available. Properly made calls of one act in one situation must all have had one outcome;
 // two outcomes in one cell stop the derivation, because the sorting would then hide something that matters.
 // A cell with no properly made call is simply absent. The page shows it as "Not measured".
+//
+// An earlier call that the lab kept and sent again is not counted as properly made: most were sent again to see them refused. But
+// some were sent again with nothing in them out of date. Those say something of their moment, and the page may not be silent
+// about them, so each is marked (again.good).
 //
 // This is a sorting of calls the lab already published, not a new measurement.
 
@@ -29,6 +33,12 @@ const NONCE_OF = {
   spend: 'spendNonce', cancelRecovery: 'cancelNonce', cancelRecoveryByQuorum: 'guardianNonce',
   initiateRecovery: 'guardianNonce', initiateVerifierRecovery: 'guardianNonce', rotateGuardians: 'guardianNonce'
 };
+
+// The acts whose signatures name the request they belong to.
+const OF_A_REQUEST = ['cancelRecovery', 'cancelRecoveryByQuorum', 'executeRecovery'];
+
+// What an accepted call leaves on record: how the last request ended, or '' while one is on record.
+const ENDS = { cancelRecovery: 'cancelled', cancelRecoveryByQuorum: 'withdrawn', executeRecovery: 'taken', initiateRecovery: '', initiateVerifierRecovery: '' };
 
 export const situationKey = (s) => (s.phase === 'none' ? [s.verifier, 'none', s.count] : [s.verifier, s.phase, s.kind, s.count]).join('.');
 
@@ -59,10 +69,30 @@ export function readVault({ plan, world, closure }) {
     const v = verifiers.get(id);
     return genuine(v) && (c.eligible || []).some((e) => genuine(verifiers.get(e)) && helperOf(verifiers.get(e)) === helperOf(v));
   };
+  // What is wrong with a call that is sent at this time to a vault in this state; nothing, if it is properly made.
+  const faultsOf = (step, state, at) => {
+    const faults = [], r = state.request;
+    for (const f of FAULT_FIELDS) if (step[f]) faults.push(f);
+    if (step.deadline && Number(step.deadline) < at) faults.push('deadline');
+    const nonce = NONCE_OF[step.act];
+    if (nonce && step.nonce !== undefined && step.nonce !== state[nonce]) faults.push('nonce');
+    const signer = step.act === 'spend' || step.act === 'cancelRecovery' ? state.credential : step.act === 'executeRecovery' && r ? r.incoming : null;
+    if (signer && step.ecdsaBy !== signer) faults.push('signer');
+    if (signer && step.pqBy && step.pqBy !== signer) faults.push('pqSigner');
+    if (step.seats) {
+      const seats = step.seats.map((x) => Number(x[0]));
+      if (seats.length !== 2 || !(seats[0] < seats[1]) || seats[1] >= state.roster.length) faults.push('seats');
+      else if (step.seats.some((x) => x.length !== 2 || state.roster[Number(x[0])] !== x[1])) faults.push('seatSigner');
+    }
+    if (step.incoming && (step.incoming === state.credential || state.roster.includes(step.incoming))) faults.push('party');
+    if (step.act === 'initiateVerifierRecovery' && (!eligible(step.incomingVerifier) || step.incomingVerifier === state.verifier || (state.retired || []).includes(step.incomingVerifier))) faults.push('incomingVerifier');
+    return faults;
+  };
   let state = {
     credential: c.initial.credential, roster: c.initial.roster, verifier: c.initial.verifier || 'build', request: null,
     spendNonce: '0', guardianNonce: '0', cancelNonce: '0', challengesUsed: '0', credentialGeneration: '0', verifierGeneration: '0', assetBalance: c.mint, retired: []
   };
+  let ended = '';
   const calls = [];
   for (const step of c.script) {
     const t = transitions.get(step.id);
@@ -80,30 +110,26 @@ export function readVault({ plan, world, closure }) {
       kind: r ? (r.replacesVerifier ? 'replacing' : 'ordinary') : 'none',
       count: Number(state.challengesUsed) >= limit ? 'spent' : 'left'
     };
-    const faults = [];
-    for (const f of FAULT_FIELDS) if (step[f]) faults.push(f);
-    if (step.act === 'replay') faults.push('replay');
-    if (step.deadline && Number(step.deadline) < at) faults.push('deadline');
-    const nonce = NONCE_OF[step.act];
-    if (nonce && step.nonce !== undefined && step.nonce !== state[nonce]) faults.push('nonce');
-    const signer = step.act === 'spend' || step.act === 'cancelRecovery' ? state.credential : step.act === 'executeRecovery' && r ? r.incoming : null;
-    if (signer && step.ecdsaBy !== signer) faults.push('signer');
-    if (signer && step.pqBy && step.pqBy !== signer) faults.push('pqSigner');
-    if (step.seats) {
-      const seats = step.seats.map((x) => Number(x[0]));
-      if (seats.length !== 2 || !(seats[0] < seats[1]) || seats[1] >= state.roster.length) faults.push('seats');
-      else if (step.seats.some((x) => x.length !== 2 || state.roster[Number(x[0])] !== x[1])) faults.push('seatSigner');
+    const faults = step.act === 'replay' ? ['replay'] : faultsOf(step, state, at);
+    // What a call that was kept says when it is sent again: nothing, if by now one of the rules above is broken, or if its
+    // signatures name an earlier key, verifier or request.
+    let again = null;
+    if (step.act === 'replay') {
+      const kept = calls.find((x) => x.id === step.of);
+      if (!kept) throw new Error(`${closure} ${step.id}: sent again, and the script has no call ${step.of} before it`);
+      const then = kept.before, asThen = ['credentialGeneration', 'verifierGeneration'].every((k) => (then[k] ?? '0') === (state[k] ?? '0'));
+      const itsRequest = !OF_A_REQUEST.includes(kept.act) || (r !== null && then.request !== null && r.initiatedAt === then.request.initiatedAt);
+      again = { of: kept.id, act: kept.act, good: asThen && itsRequest && faultsOf(kept.step, state, at).length === 0 };
+      if (t.outcome === 'ACCEPT' && !again.good) throw new Error(`${closure} ${step.id}: accepted when it was sent again, though something in it was out of date`);
     }
-    if (step.incoming && (step.incoming === state.credential || state.roster.includes(step.incoming))) faults.push('party');
-    if (step.act === 'initiateVerifierRecovery' && (!eligible(step.incomingVerifier) || step.incomingVerifier === state.verifier || (state.retired || []).includes(step.incomingVerifier))) faults.push('incomingVerifier');
     const afterRaw = t.after || t.afterTrial || null;
     const after = t.after ? shape(t.after) : null;
     calls.push({
       id: step.id, act: step.act, what: step.what, outcome: t.outcome, trial: Boolean(step.trial), at,
-      since: r ? at - Number(r.initiatedAt) : null, situation, key: situationKey(situation), faults, proper: faults.length === 0,
+      since: r ? at - Number(r.initiatedAt) : null, ended, situation, key: situationKey(situation), faults, proper: faults.length === 0, again,
       before: { ...state }, after: after || (afterRaw ? shape(afterRaw) : null), step
     });
-    if (!step.trial) state = after;
+    if (!step.trial) { state = after; if (t.outcome === 'ACCEPT') ended = ENDS[step.act] ?? ended; }
   }
   return { closure: c, calls };
 }
@@ -143,12 +169,8 @@ export function balanceEffects({ plan, world, closures }) {
 
 const digits = (n) => (n === null ? '' : String(n));
 
-// The act of a call that was kept and sent again: the plan names the kept call.
-function resent(calls, of) {
-  const kept = calls.find((x) => x.id === of);
-  if (!kept) throw new Error(`a call sent again names ${of}, which the plan does not hold`);
-  return kept.act;
-}
+// What a call does: a call sent again is the act of the one that was kept.
+export const actOf = (c) => (c.again ? c.again.act : c.act);
 
 // The bundle's form of one vault: strings only, and only what the page shows.
 export function bundleVault({ plan, world, closure }) {
@@ -156,10 +178,9 @@ export function bundleVault({ plan, world, closure }) {
   const out = {};
   for (const k of calls) {
     if (k.act === 'switch') continue;
-    const act = k.act === 'replay' ? resent(calls, k.step.of) : k.act;
     out[k.id] = {
-      act, what: k.what, outcome: k.outcome, key: k.key, since: digits(k.since),
-      used: act === 'cancelRecovery' ? k.before.challengesUsed : '', proper: k.proper, faults: k.faults, trial: k.trial
+      act: actOf(k), what: k.what, outcome: k.outcome, key: k.key, since: digits(k.since),
+      used: k.before.challengesUsed, proper: k.proper, faults: k.faults, trial: k.trial
     };
   }
   return {

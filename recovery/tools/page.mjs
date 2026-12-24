@@ -1,6 +1,6 @@
 // From the checked data bundle to one self-contained HTML page, and to PROVENANCE.md.
 // Pure: everything comes in as arguments, so the tests can render an altered template and see it refused.
-import { FIRST, callsAt, doorsOf, instant, momentsOf, normalize, situationOf, situationWords, underOf, verifierOf } from '../src/model.js';
+import { FIRST, allowanceOf, callsAt, doorsOf, grouped, instant, laterCallsAt, laterWords, lower, momentsOf, normalize, situationOf, situationWords, sourceOf, offStops, underOf, upper, verifierOf } from '../src/model.js';
 import { ACTS } from './derive.mjs';
 import { sha512 } from './assemble.mjs';
 
@@ -24,7 +24,7 @@ export function wrap(name, source, fail) {
 export function renderPage({ bundle, canonical, digest, fonts, template, style, modules, app, used = new Set() }) {
   const errors = [];
   const fail = (m) => errors.push(m);
-  const { figures, quotes, classes, studies, vaults, acts, rules, moments, gaps, cases, decisions, research } = bundle;
+  const { figures, quotes, classes, studies, vaults, later, acts, rules, moments, gaps, cases, decisions, research } = bundle;
   const word = wordsOf(classes);
   const tag = (id) => `<span class="tag ${id}">${esc(word[id])}</span>`;
   // A citation is short on the page (the pull request and the lines) and points at the pinned bytes.
@@ -43,6 +43,17 @@ export function renderPage({ bundle, canonical, digest, fonts, template, style, 
   const door = (a) => `<div class="door" id="d-${a.id}" data-act="${a.id}" data-s="${stands[a.id].status}"><p class="door-n" id="n-${a.id}" aria-hidden="true">${esc(a.name)}</p><div class="sigs" aria-hidden="true">${a.signs.map((s) => `<i class="sig sig--${s.kind}" data-checks="${s.checks || ''}">${SIG[s.kind]}</i>`).join('')}</div><div class="way" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i class="c" style="--i:${i}">${'<b></b>'.repeat(a.party === 'incoming' ? 16 : 8)}</i>`).join('')}</div><p class="door-s" id="s-${a.id}"${stands[a.id].status === 'absent' ? '' : ' aria-hidden="true"'}><b>${esc(underOf(bundle, first, stands[a.id], false)[0])}</b> <span>${esc(underOf(bundle, first, stands[a.id], false)[1])}</span></p><button type="button" class="door-b" aria-labelledby="n-${a.id} s-${a.id}"${stands[a.id].status === 'absent' ? ' hidden' : ''}></button></div>`;
   const doorsFor = (party) => acts.filter((a) => a.party === party).map(door).join('\n');
 
+  // One row for each call of the later study, with its own second, its outcome and its vault. No doorway is drawn here: the
+  // calls fill none. between: those made at a second for which the wall has no stop, which stand apart from the others. The
+  // earlier calls that were sent again have a list of their own.
+  const between = (c) => offStops(vaults[c.of], c.since);
+  const laterRows = (which) => Object.entries(later.calls).filter(([, c]) => which(c))
+    .sort(([, a], [, b]) => (a.vault < b.vault ? -1 : a.vault > b.vault ? 1 : Number(a.since) - Number(b.since) || ACTS.indexOf(a.act) - ACTS.indexOf(b.act)))
+    .map(([ref, c]) => {
+      const { name, at, situation } = laterWords(bundle, ref);
+      return `<tr data-ref="${esc(ref)}"><th scope="row">${esc(name)}</th><td>${esc(at)}</td><td>${esc(situation)}</td><td>${c.outcome === 'ACCEPT' ? 'Accepted' : `Refused. ${esc(bundle.reasons[c.outcome].short)}`}</td><td>${esc(sourceOf(bundle, ref))}<span class="who">${esc(vaults[c.of].order)}'s contract</span></td><td><button type="button" class="lk" data-later="${esc(ref)}" aria-label="Evidence: ${esc(name)}, ${esc(lower(at))}, ${esc(ref.replace(':', ', '))}">Evidence</button></td></tr>`;
+    }).join('\n');
+
   // ---------------------------------------------------------------- the parts drawn from the bundle
   let n = 0;
   const chapters = [];
@@ -52,11 +63,11 @@ export function renderPage({ bundle, canonical, digest, fonts, template, style, 
     chapters[chapters.length - 1].items.push({ ...m, n: ++n });
   }
   const parts = {
-    ANSWER: esc(opening.answer), TOLD: esc(opening.say), VERIFIER: esc(verifierOf(bundle, first)), MOMENT: esc(moments[0].name),
+    ANSWER: esc(opening.answer), LEFT: esc(allowanceOf(bundle, first)), TOLD: esc(opening.say), VERIFIER: esc(verifierOf(bundle, first)), MOMENT: esc(moments[0].name),
     HOLDER: doorsFor('holder'), GUARDIANS: doorsFor('guardians'), GATE: doorsFor('incoming'),
     MOMENTS: chapters.map((c) => `<div class="chap" style="--n:${c.items.length}"><p class="chap-l" id="chap-${c.v}">${esc(vaults[c.v].order)}<span class="chap-x">: ${esc(vaults[c.v].name.toLowerCase())}</span></p><ol class="track" aria-labelledby="chap-${c.v}">${c.items.map((m) => `<li><button type="button" class="stop" data-moment="${m.id}"${m.n === 1 ? ' aria-current="step"' : ''}><span class="stop-n">${m.n}</span><span class="stop-t">${esc(m.name)}</span></button></li>`).join('')}</ol></div>`).join('\n'),
 
-    NEEDS: acts.map((a) => `<tr><th scope="row">${esc(a.name)}<span class="who">${PARTY[a.party]}</span></th><td><span class="sigs sigs--ink" aria-hidden="true">${a.signs.map((s) => `<i class="sig sig--${s.kind}">${SIG[s.kind]}</i>`).join('')}</span>${esc(a.needs)}</td><td>${esc(a.checks)}</td><td><span class="nar">The lab saw it accepted </span><span class="when">${esc(a.when)}</span></td><td><button type="button" class="lk" data-tried="${a.id}" aria-label="Refusals on record: ${esc(a.name)}">Refusals</button></td></tr>`).join('\n'),
+    NEEDS: acts.map((a) => `<tr><th scope="row">${esc(a.name)}<span class="who">${PARTY[a.party]}</span></th><td><span class="sigs sigs--ink" aria-hidden="true">${a.signs.map((s) => `<i class="sig sig--${s.kind}">${SIG[s.kind]}</i>`).join('')}</span>${esc(a.needs)}</td><td>${esc(a.checks)}</td><td><span class="nar">In these two vaults the lab saw it accepted </span><span class="when">${esc(a.when)}</span></td><td><button type="button" class="lk" data-tried="${a.id}" aria-label="Refusals on record: ${esc(a.name)}">Refusals</button></td></tr>`).join('\n'),
 
     TRIED: Object.entries(vaults).map(([id, v]) => {
       const cols = ACTS.filter((a) => a !== 'initiateVerifierRecovery' || v.replaces);
@@ -66,16 +77,17 @@ export function renderPage({ bundle, canonical, digest, fonts, template, style, 
         const w = situationWords(key), at = since === '' ? '' : instant(v, since).replace(/(day) (?=\d)/i, '$1&#160;');
         const cells = cols.map((a) => {
           const kind = callsAt(v, key, since, a).length ? (v.cells[key][a].outcome === 'ACCEPT' ? 'open' : 'refused') : '', name = acts.find((x) => x.id === a).name;
-          if (!kind) return '<td class="g g--unmeasured"><span class="gl" aria-hidden="true"></span><span class="g-t">Not measured</span></td>';
+          if (!kind) return `<td class="g g--unmeasured"><span class="gl" aria-hidden="true"></span><span class="g-t">Not measured${laterCallsAt(bundle, id, key, since, a).length ? ' here' : ''}</span></td>`;
           return `<td class="g g--${kind}"><button type="button" class="g-b" data-vault="${id}" data-key="${key}" data-since="${since}" data-act="${a}" aria-label="${esc(name)}: ${kind === 'open' ? 'accepted' : 'refused'}. Show the evidence"><span class="gl" aria-hidden="true"></span><span class="g-t">${kind === 'open' ? 'Accepted' : 'Refused'}</span></button></td>`;
         }).join('');
         // Four columns on a wide screen, one on a narrow one, where the outcomes must stay in view. Only one of the two is ever shown.
-        const narrow = [`<b>Verifier ${w.verifier}</b>`, at ? `${w.request.charAt(0).toUpperCase()}${w.request.slice(1)}: ${at.charAt(0).toLowerCase()}${at.slice(1)}` : 'No request', w.count === 'left' ? '' : 'Cancellations used up'].filter(Boolean).join('<br>');
+        const narrow = [`<b>Verifier ${w.verifier}</b>`, at ? `${upper(w.request)}: ${lower(at)}` : 'No request', w.count === 'left' ? '' : 'Cancellations used up'].filter(Boolean).join('<br>');
         return `<tr><th scope="row"><span class="sit-w">${w.verifier}</span><span class="sit-n">${narrow}</span></th>${at ? `<th scope="row">${w.request}</th><th scope="row">${at}</th>` : `<th scope="row" colspan="2">${w.request}</th>`}<th scope="row">${w.count}</th>${cells}</tr>`;
       }).join('\n');
-      return `<h3 class="sub-h">${esc(v.order)}: ${esc(v.name.toLowerCase())}</h3><p class="note">${esc(v.line)}</p><div class="scroll" tabindex="0" role="region" aria-label="${esc(v.order)}, every moment the lab tried"><table class="tried">${`<thead>${head}</thead><tbody>${body}</tbody>`}</table></div>`;
+      return `<h3 class="sub-h">${esc(v.order)}: ${esc(v.name.toLowerCase())}</h3><p class="note">${esc(v.line)}</p><div class="scroll" tabindex="0" role="region" aria-label="${esc(v.order)}, every moment the lab tried in this vault"><table class="tried">${`<thead>${head}</thead><tbody>${body}</tbody>`}</table></div>`;
     }).join('\n'),
 
+    FIRST: grouped(FIRST), LATEROFF: laterRows((c) => !c.again && between(c)), LATERAT: laterRows((c) => !c.again && !between(c)), LATERAGAIN: laterRows((c) => c.again),
     CASES: cases.map((c) => `<li><h3 class="sub-h">${esc(c.title)}</h3><p>${esc(c.text)}</p><p><button type="button" class="lk" data-case="${c.id}">Show the evidence</button></p></li>`).join('\n'),
     DECISIONS: decisions.map((id) => `<li><q>${md(quotes[id].quote)}</q> ${cite(quotes[id])}</li>`).join('\n'),
     KINDS: classes.map((c) => `<dt>${tag(c.id)}</dt><dd>${esc(c.meaning)}<span class="here">${esc(c.here)}</span></dd>`).join('\n'),
@@ -124,8 +136,8 @@ export function renderPage({ bundle, canonical, digest, fonts, template, style, 
 }
 
 // ---------------------------------------------------------------- PROVENANCE.md, the evidence map
-export function provenanceMd({ bundle, digest }) {
-  const { research, studies, vaults, figures, quotes, acts, rules, moments, gaps, cases, classes, files } = bundle;
+export function provenanceMd({ bundle, digest, agree, agreeAgain, aside }) {
+  const { research, studies, vaults, later, figures, quotes, acts, rules, moments, gaps, cases, classes, files } = bundle;
   const word = wordsOf(classes);
   const actName = Object.fromEntries(acts.map((a) => [a.id, a.name]));
   const L = [];
@@ -150,12 +162,19 @@ export function provenanceMd({ bundle, digest }) {
   for (const [id, v] of Object.entries(vaults)) {
     L.push('', `## Vault ${id}: every filled doorway`, '', `${v.name}, contract \`${v.contract}\`, closure \`${v.closure}\` of \`${v.plan}\`. ${Object.keys(v.calls).length} calls, apart from switching the test verifier. Each row is one act at one moment. An act missing at a moment was not measured then. In brackets, the seconds from the request to the call and, for a cancellation, how many had been used before it. The wall tells cancellations apart by that number too. A call marked * was tried on a copy of the vault that was then thrown away.`, '');
     row('Situation', 'Moment', 'Act', 'Recorded outcome', 'Calls'); row('---', '---', '---', '---', '---');
-    const said = (c) => [c.since && `${c.since} s`, c.used && `${c.used} used`].filter(Boolean).join(', ');
+    const said = (c) => [c.since && `${c.since} s`, c.act === 'cancelRecovery' && `${c.used} used`].filter(Boolean).join(', ');
     for (const { key, since } of momentsOf(v)) for (const a of ACTS) {
       const calls = callsAt(v, key, since, a), outcome = calls.length ? v.cells[key][a].outcome : '';
       if (calls.length) row(`\`${key}\``, since === '' ? 'no request' : instant(v, since), actName[a], outcome === 'ACCEPT' ? 'accepted' : `refused as \`${outcome}\``, calls.map((i) => `\`${i}\`${v.calls[i].trial ? '*' : ''}${said(v.calls[i]) && ` (${said(v.calls[i])})`}`).join(' '));
     }
   }
+  const newest = studies.find((s) => s.id === later.study);
+  L.push('', '## What a later study adds', '', `${newest.title} (${research.repository}#${newest.pr}) ran the same two contracts in vaults of its own. Each call below was made to a vault built from the same contract file and born with the same settings as the vault named beside it, at a moment that this vault's run leaves dashed. The build compares files and settings, and refuses a call that contradicts a doorway or a rule. No doorway and no scene uses them. Under the dashed doorway the page writes "Accepted in another vault" or "Refused in another vault", or "Nobody holds key 1" where the key is lost and the act would need it. An earlier call that the lab sent again, unchanged and with nothing in it out of date, is not counted as properly made. Its row names the call it repeats, and the build refuses it if something in it was out of date. All other calls below were properly made. The second is counted from the request and is the call's own: a call up to ${FIRST} s after the request is named at the first stop of the wall, and every other only at its own second. A call marked * was tried on a copy of the vault that was then thrown away.`, '');
+  row('Call', 'Beside', 'Situation', 'Moment', 'Act', 'Recorded outcome', 'Where'); row('---', '---', '---', '---', '---', '---', '---');
+  for (const [ref, c] of Object.entries(later.calls)) row(`\`${ref}\`${c.trial ? '*' : ''}${c.again ? `, which is \`${c.again}\` sent again` : ''}`, c.of, `\`${c.key}\`; ${c.used} used${c.ended ? `; last request ${c.ended}` : ''}`, c.since === '' ? 'no request' : `${c.since} s`, actName[c.act], c.outcome === 'ACCEPT' ? 'accepted' : `refused as \`${c.outcome}\``, `\`${later.vaults[c.vault].plan}\` \`${c.plan}\` \`${later.vaults[c.vault].world}\` \`${c.world}\``);
+  L.push('', `These ${agree.length} calls of the same vaults meet a doorway that the wall's own run had filled, and had the same outcome: ${agree.map((r) => `\`${r}\``).join(' ')}.`);
+  L.push('', `So did these ${agreeAgain.length} earlier calls that were sent again with nothing in them out of date: ${agreeAgain.map((r) => `\`${r}\``).join(' ')}.`);
+  L.push('', `Left out, with their properly made calls of the six acts, because these vaults allow no cancellation and the wall's allow ${figures['limit-w'].display}: ${aside.map((v) => `\`${v.id}\`: ${v.calls} calls.`).join(' ')}`);
   L.push('', '## What the documents say of moments nobody tried', '', 'A rule never fills a doorway. Where nothing was measured and a document speaks of the act, the page writes "The rules allow it" or "The rules refuse it" under the dashed outline, and quotes the sentence. With the key lost, "Nobody holds key 1" stands there in place of a rule that would let the holder act, and the sentence is still quoted. The build refuses a rule that any properly made call contradicts, a rule with a quotation that has none of the words "is", "are", "can", "cannot", "blocks" and "answers", a rule that lets an act through where the silent verifier would have to check a signature, and two rules for one situation. The second of these checks reads words and not their meaning: whether a sentence states its rule is for a reader to judge.', '');
   row('Vault', 'Act', 'Stage of the request', 'Where it matters', 'The rule', 'Source'); row('---', '---', '---', '---', '---', '---');
   for (const r of rules) row(r.vault, actName[r.act], r.when.phases.join(', '), [r.when.verifier && `verifier ${r.when.verifier}`, r.when.kind && `${r.when.kind} request`, r.when.count && `cancellations ${r.when.count}`].filter(Boolean).join('; ') || 'always', r.says, r.quotes.map((q) => `\`${quotes[q].file}:${quotes[q].line}\``).join(' '));

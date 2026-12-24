@@ -1,7 +1,7 @@
 // The page: eight moments, one wall, and the evidence behind both. It reads the data bundle in this file and nothing else.
-import { DAY, FIRST, ACTS, normalize, same, situationWords, callsAt, doorOf, doorsOf, widthOf, apply, setVerifier, elapse, follows, arrival, instant, stateAt, triedAt, nobodyFor, answerFor, movedTo } from './model.js';
+import { FIRST, normalize, same, situationWords, callsAt, doorOf, doorsOf, widthOf, apply, setVerifier, elapse, follows, arrival, instant, secondOf, momentAt, wallAt, triedAt, countOf, nobodyFor, answerFor, allowanceOf, allowanceNote, movedTo, noneOf, blankOf, countAt, sinceThen, otherMoments, laterWords, sourceOf, grouped, upper, lower, COUNT } from './model.js';
 import { compareDigests, VERDICT } from './integrity.js';
-import { mountWall, grouped } from './wall.js';
+import { mountWall } from './wall.js';
 
 const $ = (id) => document.getElementById(id);
 const canonical = $('recovery-data').textContent;
@@ -29,30 +29,83 @@ const put = (el, text) => { if (el.textContent !== text) el.textContent = text; 
 let turn = 0;
 function announce(text) { const t = ++turn; $('say').textContent = ''; setTimeout(() => { if (t === turn) $('say').textContent = text; }, 60); }
 // The words of the chosen doorway, as that line tells them.
-const doorway = () => ['pick-h', 'pick-is', 'pick-why'].map((id) => $(id).textContent).join(' ');
-const lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const doorway = () => ['pick-h', 'pick-is', 'pick-why', 'pick-left'].map((id) => $(id).textContent).filter(Boolean).join(' ');
+// Show another state, and tell its answer. The allowance is told with it if it is not the one that was on show.
+function tell(cause) {
+  const was = $('left-n').textContent;
+  render(cause);
+  announce($('answer').textContent + ($('left-n').textContent === was ? '' : ' ' + $('left-n').textContent + '.'));
+}
 // The holder's cancellations are counted, so for Cancel a moment includes how many are used.
-const COUNT = ['no cancellation', 'one cancellation', 'both cancellations'], upper = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const countNow = (act) => (act === 'cancelRecovery' ? String(state.used) : '');
-// One moment in words: the situation and, while a request is live, how long ago it was made. used: a count to name, or ''.
-const words = (vault, key, since, used = '') => { const w = situationWords(key), n = used === '' && w.count !== 'left' ? data.vaults[vault].limit : used; return 'The verifier ' + (w.verifier === 'answers' ? 'answers' : 'is silent') + '. ' + (w.stage ? 'A request for a ' + w.request + ' is at ' + lower(instant(data.vaults[vault], Number(since))) + '. ' + { waiting: 'It is still waiting.', 'wait over': 'Its wait is over.', 'run out': 'It has run out.' }[w.stage] : 'There is no request.') + (n === '' ? '' : ' ' + upper(COUNT[n]) + (n === '2' ? ' are used.' : ' is used.')); };
+// One moment in words: the situation and, while a request is live, how long ago it was made. used: a count to name, 'left' to say
+// that a cancellation is left, or ''.
+const words = (vault, key, since, used = '') => { const w = situationWords(key), n = used === '' && w.count !== 'left' ? data.vaults[vault].limit : used; return 'The verifier ' + (w.verifier === 'answers' ? 'answers' : 'is silent') + '. ' + (w.stage ? 'A request for a ' + w.request + ' is at ' + lower(instant(data.vaults[vault], Number(since))) + '. ' + { waiting: 'It is still waiting.', 'wait over': 'Its wait is over.', 'run out': 'It has run out.' }[w.stage] : 'There is no request.') + (n === '' ? '' : n === 'left' ? ' A cancellation is left.' : ' ' + upper(COUNT[n]) + (n === '2' ? ' are used.' : ' is used.')); };
+
+// ---------------------------------------------------------------- what stays in place, and what comes into sight
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches, topOf = (el) => el.getBoundingClientRect().top;
+// The bar with the answer stays at the top, and what gets the focus or is brought into sight stops below it. How tall it is
+// depends on the sentence, on the labels of its buttons and on the reader's own letters, so it is measured and not written down.
+const bar = document.querySelector('.now');
+function room() {
+  const { style } = document.documentElement, tall = Math.ceil(bar.getBoundingClientRect().height) + 'px';
+  if (style.getPropertyValue('--bar') !== tall) style.setProperty('--bar', tall);
+}
+new ResizeObserver(room).observe(bar);
+// What the reader has under their hand stays where it is on the screen while the page changes, also when the words above it
+// grow, shrink or move away.
+function hold(el, change) {
+  const from = el && topOf(el);
+  change();
+  if (el) scrollBy({ top: topOf(el) - from, behavior: 'instant' });
+}
+// For a step of the story: once the bar is at the top of the window, the first doorway in sight under it, or the scene's words.
+function inSight() {
+  const { top, bottom } = bar.getBoundingClientRect();
+  return top < 1 ? [...document.querySelectorAll('.door,.told')].find((el) => el.getBoundingClientRect().bottom > Math.max(0, bottom)) : null;
+}
+// Bring the page from the top of one thing to the end of another into sight, and move it no further than that takes. If the
+// window is too low for both, the end of the second is in sight.
+function reveal(from, until, glide = false) {
+  const above = topOf(from) - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), below = until.getBoundingClientRect().bottom + 12 - innerHeight;
+  scrollBy({ top: Math.max(Math.min(above, 0), below), behavior: glide && !still() ? 'smooth' : 'instant' });
+}
+// The words of the chosen doorway stand under the storey of that doorway: in the wall after the next bay with room for them
+// (--words in the styles), or below it, beside or above the words of the scene. They are moved and not only painted there, so
+// that a keyboard and a screen reader meet them in the order of the eye.
+const bays = [...document.querySelectorAll('.bay')], told = document.querySelector('.told');
+const rooms = () => bays.filter((b) => getComputedStyle(b).getPropertyValue('--words'));
+function placeWords() {
+  const pick = $('pick'), own = bays.indexOf($('d-' + selected).closest('.bay')), room = rooms().find((b) => bays.indexOf(b) >= own);
+  const [by, side] = room ? [room, 'after'] : [told, getComputedStyle(told.parentElement).getPropertyValue('--words') ? 'before' : 'after'];
+  if ((side === 'after' ? by.nextElementSibling : by.previousElementSibling) === pick) return;
+  const held = pick.contains(document.activeElement) && document.activeElement;
+  by[side](pick);
+  if (held) held.focus({ preventScroll: true });
+}
+// After an act from the words of a doorway: el, or the doorway if there is nothing left to press, has the focus and is in sight.
+// Where the words went along with the story to another storey, so are the doorway they belong to now and their first line.
+function follow(el) {
+  const door = $('d-' + selected), near = rooms().length > 0;
+  reveal(near || !el ? door : el, el || (near ? $('pick-is') : door), true);
+}
 
 // ---------------------------------------------------------------- the wall
 const wall = mountWall({
   root: $('wall'), data,
   on: {
     // The first press on a doorway chooses it; a press on the chosen one goes through, if it is open.
-    door(act) { if (act === selected && canDo(act)) go(act); else { selected = act; render(''); announce(doorway()); } },
+    door(act) { hold($('d-' + act), () => { if (act === selected && canDo(act)) go(act); else { selected = act; render(''); announce(doorway()); } }); },
     verifier(v) {
       const n = v === state.verifier ? null : setVerifier(data, state, v);
-      if (n) move(n, '', v === 'silent' ? 'Verifier ' + state.verifierNo + ' stopped answering.' : 'Verifier ' + state.verifierNo + ' answers again.');
+      if (n) hold($('ver-t'), () => move(n, '', v === 'silent' ? 'Verifier ' + state.verifierNo + ' stopped answering.' : 'Verifier ' + state.verifierNo + ' answers again.'));
     },
     time(since, dragging) {
       const n = elapse(state, since), before = [$('answer').textContent, doorway()];
       if (!n) return;
       state = n;
       if (arrive(movedTo(data, state, dragging))) selected = beats[at].focus;
-      render('', dragging);
+      hold($('rail'), () => render('', dragging));
       // The hidden line holds one of the two. Whichever is new is told, so nothing stays there that was true of another second.
       const news = [$('answer').textContent, doorway()].find((t, i) => t !== before[i]);
       if (news) announce(news);
@@ -73,8 +126,7 @@ function arrive(text, act = '') {
 function move(n, cause, text) {
   state = n;
   if (arrive(text, cause)) selected = beats[at].focus;
-  render(cause);
-  announce($('answer').textContent);
+  tell(cause);
 }
 function go(act) {
   const n = apply(data, state, act);
@@ -92,8 +144,7 @@ function go(act) {
 function to(i, cause = '') {
   at = (i + beats.length) % beats.length;
   state = beats[at].state; selected = beats[at].focus; off = '';
-  render(cause);
-  announce($('answer').textContent);
+  tell(cause);
 }
 
 // ---------------------------------------------------------------- the words around the wall
@@ -110,10 +161,17 @@ function seenAt(d) {
   const at = [...new Set(d.calls.map((id) => Number(data.vaults[state.vault].calls[id].since)))].sort((a, b) => a - b).map(grouped), last = at.pop();
   return ' ' + (at.length ? at.join(', ') + ' and ' : '') + last + (last === '1' ? ' second' : ' seconds') + ' after the request' + withCount(d.act);
 }
+// What the documents say of a dashed doorway. Where a later study called another vault, the rule stands beside what it saw.
+function ruleSaid(d) {
+  const says = d.rule && (d.rule.says === 'allowed' ? 'allow' : 'refuse');
+  if (d.later.length) return says ? ' By the documents, the vault\'s rules ' + says + ' it too.' : '';
+  return says ? ' The vault\'s rules ' + says + ' it. That is what the documents say, not something the lab saw.' : ' This page does not guess.';
+}
 function render(cause, dragging = false) {
   const b = beats[at], d = doorOf(data, state, selected).status === 'absent' ? doorOf(data, state, (selected = 'initiateRecovery')) : doorOf(data, state, selected), a = acts[selected];
-  wall.show(state, { selected, cause, dragging });
+  placeWords();
   put($('answer'), off ? answerFor(data, state) : b.answer);
+  put($('left-n'), allowanceOf(data, state));
   put($('told'), off || b.say);
   $('told-k').replaceChildren(...[measured() ? kind('measured') : '', state.lost ? kind('conditional') : '', !off && b.derived ? kind('derived') : ''].filter(Boolean));
   put($('back'), off ? 'Put it back' : 'Back');
@@ -126,15 +184,19 @@ function render(cause, dragging = false) {
   placeMarker();
 
   put($('pick-h'), a.name);
-  put($('pick-is'), IS[d.status]);
+  put($('pick-is'), d.later.length ? 'Not measured here.' : IS[d.status]);
   const nobody = (what) => (nobodyFor(data, state, d) ? ' Here nobody holds key ' + state.holder + ', so nobody can ' + what + '.' : '');
   put($('pick-why'), d.status === 'open' ? 'The lab saw this accepted' + seenAt(d) + widthOf(data.vaults[state.vault], d) + nobody('use the doorway')
     : d.status === 'refused' ? data.reasons[d.outcome].long + ' The lab saw this refused' + seenAt(d)
-    : (d.gap ? 'The lab\'s own review lists this situation as not on record.' : 'No properly made call of this act is on record ' + (state.request ? 'at this moment' : 'in this situation') + withCount(selected))
-      + (d.rule ? ' The vault\'s rules ' + (d.rule.says === 'allowed' ? 'allow' : 'refuse') + ' it. That is what the documents say, not something the lab saw.' + nobody('make the call') : ' This page does not guess.'));
+    : blankOf(data, state, d) + ruleSaid(d) + nobody('make the call'));
+  put($('pick-left'), allowanceNote(data, state, selected));
+  $('pick-left').hidden = !$('pick-left').textContent;
   put($('pick-needs'), 'It needs: ' + a.needs.charAt(0).toLowerCase() + a.needs.slice(1) + ' ' + a.checks);
   $('do').hidden = !canDo(selected);
   put($('do'), DO[selected]());
+  room();
+  // The wall comes last. Where it has storeys the words stand in it, and what travels there starts from where things are now.
+  wall.show(state, { selected, cause, dragging });
 }
 
 // One brick marks the moment; it rides along the rules to the next. It belongs to the row of its moment, so at rest the layout
@@ -151,11 +213,11 @@ function placeMarker() {
   marker.style.transform = '';
 }
 
-$('next').addEventListener('click', () => { const by = beats[(at + 1) % beats.length].by; to(at + 1, off || by.length > 1 ? '' : by[0]); });
-$('back').addEventListener('click', () => to(off ? at : at - 1));
-$('do').addEventListener('click', () => { go(selected); if ($('do').hidden) wall.focus(selected); });
-for (const s of document.querySelectorAll('[data-moment]')) s.addEventListener('click', () => to(beats.findIndex((b) => b.moment.id === s.dataset.moment)));
-addEventListener('resize', () => wall.resize());
+$('next').addEventListener('click', () => { const by = beats[(at + 1) % beats.length].by; hold(inSight(), () => to(at + 1, off || by.length > 1 ? '' : by[0])); });
+$('back').addEventListener('click', () => hold(inSight(), () => to(off ? at : at - 1)));
+$('do').addEventListener('click', () => { hold($('d-' + selected), () => go(selected)); if ($('do').hidden) wall.focus(selected); follow($('do').hidden ? null : $('do')); });
+for (const s of document.querySelectorAll('[data-moment]')) s.addEventListener('click', () => hold(inSight(), () => to(beats.findIndex((b) => b.moment.id === s.dataset.moment))));
+addEventListener('resize', () => { placeWords(); wall.resize(); });
 
 // ---------------------------------------------------------------- the evidence
 const dialog = $('ev');
@@ -168,24 +230,25 @@ function open(title, lead, body) {
 }
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 const verdict = (outcome) => (outcome === 'ACCEPT' ? [h('span', { class: 'ev-r' }, 'Accepted')] : [h('span', { class: 'ev-r' }, 'Refused'), ' as ', h('code', null, outcome)]);
-const when = (vault, since) => {
-  const n = Number(since), t = instant(data.vaults[vault], n);
-  if (since === '') return '';
-  if (n < DAY) return ' Made ' + (n === 1 ? 'one second' : grouped(n) + ' seconds') + ' after the request.';
-  return ' Made ' + (t.startsWith('Day') ? 'on ' : '') + lower(t) + '.';
-};
+const when = (vault, since) => { const t = secondOf(vault, since); return since === '' ? '' : ' Made ' + (t.startsWith('Day') ? 'on ' : t.startsWith('The') ? 'in ' : '') + lower(t) + '.'; };
 const before = (used) => (used === '' ? '' : ' ' + upper(COUNT[used]) + ' had been used by then.');
 const copy = (trial) => (trial ? ' Tried on a copy of the vault that was then thrown away.' : '');
-const pointers = (plan, world) => h('p', { class: 'ev-m' }, 'Script: ', h('a', { class: 'cite', href: blob(plan.file) }, plan.at), ' in plan.json. Record: ', h('a', { class: 'cite', href: blob(world.file) }, world.at), ' in world.json.');
-function callItem(vault, id, extra) {
-  const v = data.vaults[vault], c = v.calls[id];
-  return h('li', null, h('p', { class: 'ev-w' }, h('q', null, c.what)),
-    h('p', { class: 'ev-m' }, verdict(c.outcome), '. Call ', h('code', null, id), ', ' + v.order.toLowerCase() + '.' + when(vault, c.since) + before(c.used) + copy(c.trial)),
-    pointers({ file: v.plan, at: c.plan }, { file: v.world, at: c.world }), extra ? extra(c) : null);
-}
+const repeated = (id) => (id ? [' It is call ', h('code', null, id), ', sent again unchanged.'] : ['']);
+const named = (file) => ' in ' + file.slice(file.lastIndexOf('/') + 1) + '.';
+const pointers = (plan, world) => h('p', { class: 'ev-m' }, 'Script: ', h('a', { class: 'cite', href: blob(plan.file) }, plan.at), named(plan.file) + ' Record: ', h('a', { class: 'cite', href: blob(world.file) }, world.at), named(world.file));
+// One call: the lab's words for it, what came of it, in which vault and at which second it was made, and where that is written.
+// clock: the vault whose wait and window give the second its words. files: the study's script and record. shown: the number
+// of cancellations used that stands on the wall, for a call behind a doorway or a scene there.
+const item = (id, c, where, clock, files, shown, extra = null) => h('li', null, h('p', { class: 'ev-w' }, h('q', null, c.what)),
+  h('p', { class: 'ev-m' }, verdict(c.outcome), '. Call ', h('code', null, id), ', ' + where + '.', repeated(c.again), when(clock, c.since) + before(countOf(c, shown)) + copy(c.trial)),
+  pointers({ file: files.plan, at: c.plan }, { file: files.world, at: c.world }), extra);
+function callItem(vault, id, shown, extra) { const v = data.vaults[vault], c = v.calls[id]; return item(id, c, v.order.toLowerCase(), v, v, shown, extra ? extra(c) : null); }
+// The same for a call that a later study made to a vault of its own.
+function laterItem(ref, shown) { const c = data.later.calls[ref]; return item(ref.slice(ref.indexOf(':') + 1), c, sourceOf(data, ref), data.vaults[c.of], data.later.vaults[c.vault], shown); }
+const laterList = (refs) => list(refs.map((r) => laterItem(r, state.used)));
 const list = (items) => h('ul', { class: 'ev-l' }, items);
 const quoteList = (ids) => (ids.length ? h('div', { class: 'ev-q' }, ids.map((id) => h('p', null, h('q', null, md(data.quotes[id].quote)), ' ', cite(data.quotes[id])))) : null);
-const ref = (r) => [r.slice(0, r.indexOf(':')), r.slice(r.indexOf(':') + 1)];
+const vaultAndCall = (ref) => [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
 const PLAIN = 'The words in quotation marks are the lab\'s own. ';
 
 // A moment the lab tried, on the wall. While the reader's own request stands in that situation, only the request is moved,
@@ -198,57 +261,77 @@ function goTo(vault, key, since, act, used) {
   if (!here) return fromMoment(vault, key, stop(since), act, used);
   const n = elapse(state, stop(since));
   move(n, '', movedTo(data, n));
+  follow($('pick-ev'));
 }
 // The calls behind one doorway at one moment. live: asked for from the wall, where the other calls of the same stage are
 // listed too. A cell of the tables holds every call of its moment, and the wall also tells cancellations apart by count.
 function doorEvidence(vault, key, since, act, live) {
   const v = data.vaults[vault], a = acts[act], { outcome, calls: stage } = v.cells[key][act], here = callsAt(v, key, since, act);
-  const calls = live ? doorOf(data, state, act).calls : here, others = live ? stage.filter((id) => !calls.includes(id)) : [], counts = [...new Set(calls.map((id) => v.calls[id].used))].sort();
-  const where = [others.some((id) => !here.includes(id)) && 'at other moments of this stage', others.some((id) => v.calls[id].used !== counts[0]) && 'with another number of cancellations used'].filter(Boolean);
+  const calls = live ? doorOf(data, state, act).calls : here, others = live ? stage.filter((id) => !calls.includes(id)) : [], counts = [...new Set(calls.map((id) => countOf(v.calls[id])))].sort();
+  const shown = live ? state.used : undefined, where = [others.some((id) => !here.includes(id)) && 'at other moments of this stage', others.some((id) => countOf(v.calls[id]) !== counts[0]) && 'with another number of cancellations used'].filter(Boolean);
   const again = live ? null : h('p', { class: 'ev-go' }, h('button', { type: 'button', class: 'btn', on: () => { dialog.close(); fromMoment(vault, key, since, act, counts[0]); } }, 'Show this moment on the wall'));
   open(a.name + (outcome === 'ACCEPT' ? ': accepted' : ': refused'), v.order + '. ' + words(vault, key, since, counts.length === 1 ? counts[0] : ''),
-    [h('p', { class: 'ev-lead note' }, PLAIN + (since === '' ? 'Every properly made call of this act in this situation had the same outcome.' : 'The doorway stands for these calls, and for no other moment.') + (counts.length > 1 ? ' The wall also tells them apart by how many cancellations were used.' : '')), again, list(calls.map((id) => callItem(vault, id))),
+    [h('p', { class: 'ev-lead note' }, PLAIN + (since === '' ? 'Every properly made call of this act in this situation had the same outcome.' : 'The doorway stands for these calls, and for no other moment.') + (counts.length > 1 ? ' The wall also tells them apart by how many cancellations were used.' : '')), again, list(calls.map((id) => callItem(vault, id, shown))),
       others.length ? h('p', { class: 'ev-lead' }, upper(where.join(', or ')) + (where.length > 1 ? ',' : '') + ' the lab tried the same act, with the same outcome:') : null,
-      others.length ? list(others.map((id) => callItem(vault, id, (c) => h('p', null, h('button', { type: 'button', class: 'lk', on: () => goTo(vault, key, c.since, act, c.used) }, reach(key, c.used) ? 'Move the request there' : 'Show this moment on the wall'))))) : null, quoteList(a.quotes[vault])]);
+      others.length ? list(others.map((id) => callItem(vault, id, shown, (c) => h('p', null, h('button', { type: 'button', class: 'lk', on: () => goTo(vault, key, c.since, act, countOf(c)) }, reach(key, countOf(c)) ? 'Move the request there' : 'Show this moment on the wall'))))) : null, quoteList(a.quotes[vault])]);
 }
 // A doorway with no properly made call on record: say so, give the documents' rule as a rule, then list the moments at
 // which the same act was tried in this vault. One gap is finer than the situations listed, because it depends on how the
-// last request ended, so that is said too.
+// last request ended, so that is said too. If a later study made the call to another vault, that comes first, with its vault. If
+// it tried a gap that the review names at other moments only, those calls come first. Where the words of the doorway say whether a
+// cancellation is left, so does each moment.
 function blankEvidence(act) {
-  const v = data.vaults[state.vault], a = acts[act], d = doorOf(data, state, act);
-  const rows = triedAt(v, act).map((m) => h('li', null, h('p', null, words(state.vault, m.key, m.since, m.used) + ' ', verdict(m.outcome), '.'),
+  const v = data.vaults[state.vault], a = acts[act], d = doorOf(data, state, act), since = sinceThen(data, state, d), told = act !== 'cancelRecovery' && countAt(data, state, act);
+  const rows = triedAt(v, act).map((m) => h('li', null, h('p', null, words(state.vault, m.key, m.since, m.used || (told && m.key.endsWith('.left') ? 'left' : '')) + ' ', verdict(m.outcome), '.'),
     h('p', null, h('button', { type: 'button', class: 'lk', on: () => goTo(state.vault, m.key, m.since, act, m.used) }, 'Show this moment on the wall'))));
-  open(a.name + ': not measured', words(state.vault, d.key, now(), countNow(act)) + (d.gap && state.ended === 'cancelled' ? ' The holder cancelled the last request.' : '') + ' No properly made call of this act is on record ' + (state.request ? 'at this moment.' : 'here.'),
-    [h('p', { class: 'ev-lead' }, kind('unresolved'), ' question. No result is claimed for it.'), d.gap ? quoteList([d.gap]) : null,
+  open(a.name + ': not measured' + (d.later.length ? ' here' : ''), words(state.vault, d.key, now(), countNow(act)) + (d.gap && state.ended === 'cancelled' ? ' The holder cancelled the last request.' : '') + ' ' + blankOf(data, state, d),
+    [h('p', { class: 'ev-lead' }, kind('unresolved'), d.later.length ? ' question in this vault. No result is claimed for this doorway.' : ' question. No result is claimed for it.'),
+      d.later.length ? h('p', { class: 'ev-lead' }, kind('measured'), ' in another vault, in a run of its own. It does not fill this doorway:') : null, d.later.length ? laterList(d.later) : null,
+      since.length ? h('p', { class: 'ev-lead' }, kind('measured'), ' in other vaults, ' + otherMoments(data, state, act) + '. These calls do not fill this doorway:') : null, since.length ? laterList(since) : null, d.gap ? quoteList([d.gap]) : null,
       d.rule ? h('p', { class: 'ev-lead' }, 'The documents say that a properly made call is ' + d.rule.says + ' here. That is a rule, not a result:') : null, d.rule ? quoteList(d.rule.quotes) : null,
       h('p', { class: 'ev-lead' }, 'In this vault the lab tried it at these moments:'), list(rows)]);
 }
 function toldEvidence() {
-  const b = beats[at], own = !off, doors = doorsOf(data, state);
-  const calls = own ? b.basis.map(ref) : doors.flatMap((d) => d.calls.map((id) => [state.vault, id]));
+  const b = beats[at], own = !off, doors = doorsOf(data, state), later = own ? [] : doors.flatMap((d) => d.later);
+  const calls = own ? b.basis.map(vaultAndCall) : doors.flatMap((d) => d.calls.map((id) => [state.vault, id]));
   const rules = own ? [] : [...new Set(doors.flatMap((d) => (d.status === 'unmeasured' && d.rule ? d.rule.quotes : [])))];
-  open('What this rests on', calls.length ? PLAIN + (own ? 'These are the calls behind this scene.' : 'These calls decide the doorways now on the wall.') : 'No properly made call of any act is on record at this moment.',
+  open('What this rests on', calls.length ? PLAIN + (own ? 'These are the calls behind this scene.' : 'These calls decide the doorways now on the wall.') : noneOf(data, state),
     [state.lost ? h('p', { class: 'ev-lead' }, kind('conditional'), ' That key ' + state.holder + ' is lost is this page\'s premise. The studies script who signs, not why.') : null,
       own && b.derived ? h('p', { class: 'ev-lead' }, kind('derived'), ' The lab recorded the balances. Comparing them is this page\'s arithmetic.') : null,
-      calls.length ? list(calls.map(([v, id]) => callItem(v, id))) : null,
+      calls.length ? list(calls.map(([v, id]) => callItem(v, id, state.used))) : null,
+      later.length ? h('p', { class: 'ev-lead' }, kind('measured'), ' in other vaults, by a later study. These calls fill no doorway here:') : null, later.length ? laterList(later) : null,
       rules.length ? h('p', { class: 'ev-lead' }, 'The rules for the dashed doorways are these sentences:') : null, quoteList(own ? b.quotes : rules)]);
 }
-function fromMoment(vault, key, since, act, used = '') {
-  state = stateAt(data, vault, key, since, used); selected = act;
+// One call of the later study, from its list. It has no doorway of its own to show, so the panel says so before it leads to
+// the wall, where the doorway of that moment is dashed.
+function laterEvidence(ref) {
+  const c = data.later.calls[ref], { name, at: second, situation } = laterWords(data, ref);
+  open(name + (c.outcome === 'ACCEPT' ? ': accepted' : ': refused') + ' in another vault', sourceOf(data, ref) + '. ' + situation + ' ' + (c.since === '' ? 'There is no request.' : second + '.'),
+    [h('p', { class: 'ev-lead note' }, PLAIN + 'This vault has the contract and the settings of the ' + lower(data.vaults[c.of].order) + '\'s. It is a run of its own, so the call fills no doorway and belongs to no scene of this page.'),
+      h('p', { class: 'ev-go' }, h('button', { type: 'button', class: 'btn', on: () => { dialog.close(); toWall(wallAt(data, c.of, c), c.act, 'the list of a later study\'s calls', countOf(c)); } }, 'Show this moment on the wall')), list([laterItem(ref)])]);
+}
+const fromMoment = (vault, key, since, act, used = '') => toWall(momentAt(data, vault, key, since, act, used), act, 'the tables', used);
+// The wall at a moment that no scene led to. from: the part of the page that named it. used: a count to name, or ''.
+function toWall(s, act, from, used) {
+  state = s; selected = act;
   const scene = beats.findIndex((b) => same(b.state, state));
-  at = scene < 0 ? beats.findIndex((b) => b.state.vault === vault) : scene;
-  off = scene < 0 ? 'This moment comes from the tables further down. ' + words(vault, key, since, used) : '';
-  render('');
-  announce($('answer').textContent);
-  $('wall').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  at = scene < 0 ? beats.findIndex((b) => b.state.vault === s.vault) : scene;
+  off = scene < 0 ? 'This moment comes from ' + from + ' further down. ' + words(s.vault, doorOf(data, s, act).key, now(), used) : '';
+  tell('');
+  // At once, not in a glide: WebKit gives up a glide when something gets the focus, and the reader stayed at the tables.
+  // Where the wall has storeys the window starts at the doorway, with its words under it; else it shows all it can of the wall.
+  const door = $('d-' + selected);
+  if (rooms().length) door.scrollIntoView({ block: 'start', behavior: 'instant' });
+  else { $('wall').scrollIntoView({ block: 'center', behavior: 'instant' }); reveal(door, door); }
   wall.focus(selected);
 }
 $('told-ev').addEventListener('click', toldEvidence);
 $('pick-ev').addEventListener('click', () => { const d = doorOf(data, state, selected); if (d.status === 'unmeasured') blankEvidence(selected); else doorEvidence(state.vault, d.key, now(), selected, true); });
 for (const b of document.querySelectorAll('.g-b')) b.addEventListener('click', () => doorEvidence(b.dataset.vault, b.dataset.key, b.dataset.since, b.dataset.act, false));
+for (const b of document.querySelectorAll('[data-later]')) b.addEventListener('click', () => laterEvidence(b.dataset.later));
 for (const b of document.querySelectorAll('[data-tried]')) b.addEventListener('click', () => {
   const a = acts[b.dataset.tried];
-  open(a.name + ': what was refused', PLAIN + 'In each of these calls one thing the act needs was missing or wrong.', [list(a.tried.map(ref).map(([v, id]) => callItem(v, id))), quoteList([...new Set(a.tried.map((r) => ref(r)[0]))].flatMap((v) => a.quotes[v]))]);
+  open(a.name + ': what was refused', PLAIN + 'In each of these calls one thing the act needs was missing or wrong.', [list(a.tried.map(vaultAndCall).map(([v, id]) => callItem(v, id))), quoteList([...new Set(a.tried.map((ref) => vaultAndCall(ref)[0]))].flatMap((v) => a.quotes[v]))]);
 });
 for (const b of document.querySelectorAll('[data-case]')) b.addEventListener('click', () => {
   const c = data.cases.find((x) => x.id === b.dataset.case), at2 = (s) => ({ file: s.split(' ')[0], at: s.split(' ')[1] });

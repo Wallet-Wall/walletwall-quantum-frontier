@@ -7,10 +7,10 @@ import path from 'node:path';
 import reg from '../claims/registry.mjs';
 import { assemble, jcs, sha512 } from '../tools/assemble.mjs';
 import { ACTS } from '../tools/derive.mjs';
-import { FIRST, canSilence, doorsOf, instant, momentsOf, normalize, stateAt, underOf, verifierOf } from '../src/model.js';
+import { FIRST, canSilence, doorsOf, instant, momentsOf, normalize, underOf, verifierOf } from '../src/model.js';
 import { shuffled } from '../src/wall.js';
 import { provenanceMd, renderPage } from '../tools/page.mjs';
-import { cacheDir, cacheProblem, readAt } from '../tools/research-cache.mjs';
+import { cacheDir, cacheProblem, commitAt, readAt } from '../tools/research-cache.mjs';
 import { compareDigests, VERDICT } from '../src/integrity.js';
 
 const EX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,7 +23,7 @@ const code = Object.values(source).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').r
 const markup = html.replace(/<script\b[\s\S]*?<\/script>/g, '').replace(/<style\b[\s\S]*?<\/style>/g, '');
 const count = (s, re) => [...s.matchAll(re)].length;
 
-const made = assemble({ reg, pins: JSON.parse(text('claims', 'pins.json')), read: (paths) => readAt(cacheDir(), reg.meta.commit, paths) });
+const made = assemble({ reg, pins: JSON.parse(text('claims', 'pins.json')), commit: commitAt(cacheDir(), reg.meta.commit), read: (paths) => readAt(cacheDir(), reg.meta.commit, paths) });
 const parts = () => ({
   bundle: made.bundle, canonical: made.canonical, digest: made.digest, used: made.used,
   fonts: reg.fonts.map((f) => ({ ...f, bytes: Buffer.from(text('fonts', f.file).trim(), 'base64') })),
@@ -71,6 +71,8 @@ test('the scripts have no route to a network, to storage, to other code or to th
 });
 
 // ---------------------------------------------------------------- the page says what the data says
+// The calls a later study made at one moment to a vault with the same contract and settings, worked out from the data alone.
+const elsewhere = (id, key, since, act) => Object.entries(data.later.calls).filter(([, c]) => c.of === id && c.key === key && c.act === act && (since === '' || (since === 0 ? Number(c.since) <= 1000 : Number(c.since) === since))).map(([ref]) => ref);
 test('every row of the tables is one moment the lab tried, and every cell is the doorway at that moment', () => {
   const tables = [...markup.matchAll(/<table class="tried">([\s\S]*?)<\/table>/g)].map((m) => [...m[1].split('<tbody>')[1].matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) => r[1]));
   const calls = [], plain = (s) => s.replace(/<br>|&#160;/g, ' ').replace(/<[^>]+>/g, '');
@@ -85,7 +87,7 @@ test('every row of the tables is one moment the lab tried, and every cell is the
       const cells = [...tables[t][i].matchAll(/<td class="g g--(open|refused|unmeasured)">([\s\S]*?)<\/td>/g)];
       assert.deepEqual(cells.map((c) => c[1]), doors.map(([first]) => (!first ? 'unmeasured' : first[1].outcome === 'ACCEPT' ? 'open' : 'refused')), where);
       cells.forEach(([, kind, inner], k) => {
-        if (kind === 'unmeasured') { blank++; assert.match(inner, />Not measured</, where); return; }
+        if (kind === 'unmeasured') { blank++; assert.match(inner, elsewhere(id, key, since, acts[k]).length ? />Not measured here</ : />Not measured</, `${where} ${acts[k]}`); return; }
         filled++;
         assert.ok(inner.includes(`data-vault="${id}" data-key="${key}" data-since="${since}" data-act="${acts[k]}"`), where);
         calls.push(...doors[k].map(([c]) => `${id}:${c}`));
@@ -98,13 +100,181 @@ test('every row of the tables is one moment the lab tried, and every cell is the
   const proper = Object.entries(data.vaults).flatMap(([id, v]) => Object.entries(v.calls).filter(([, c]) => c.proper && ACTS.includes(c.act)).map(([c]) => `${id}:${c}`));
   assert.deepEqual(calls.sort(), proper.sort(), 'every properly made call stands in one cell, and in one only');
   assert.ok(filled > 50 && blank > 50, `${filled} filled, ${blank} blank`);
+  // by hand, of the forty-three: nine meet a dashed cell. Two more meet a row whose cell is filled, because the rows tell neither
+  // one used cancellation from none nor how the last request ended; the others were made at moments these two runs never tried.
+  // So were the seven earlier calls that were sent again.
+  assert.equal(count(tables.flat().join(''), />Not measured here</g), 9);
 });
 
 test('nothing on the page lets one answer stand for a whole stage of a request', () => {
   // the marks around a registered figure are comments, which leave no gap in what a reader sees
   const seen = markup.replace(/<!--[^>]*-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), all = seen + ' ' + source.app + ' ' + source.wall + ' ' + dataText;
-  for (const must of ['Each doorway is one act at one moment', 'even where the rules would allow it', 'Each row is one moment', 'no properly made call of that act is on record for that moment', 'At every other stop a filled doorway stands for one second', 'Take over is drawn as wide as the days the vault sets for it, from day 7 until day 21 begins. That width is a setting, not a result.', 'With no request no clock runs, and a filled doorway stands for the situation', 'Cancel stands only for calls made with the same number used', 'numbers the keys and the verifiers as a scene uses them']) assert.ok(seen.includes(must), `does not say "${must}"`);
+  for (const must of ['Each doorway is one act at one moment', 'even where the rules would allow it', 'Each row is one moment', 'no properly made call of that act is on record for that moment', 'The stop at day 0 stands for the calls of the first minutes after the request, up to 1,000 seconds.', 'At every other stop a filled doorway stands for one second', 'Take over is drawn as wide as the days the vault sets for it, from day 7 until day 21 begins. That width is a setting, not a result.', 'With no request no clock runs, and a filled doorway stands for the situation', 'Cancel stands only for calls made with the same number used', 'numbers the keys and the verifiers as a scene uses them']) assert.ok(seen.includes(must), `does not say "${must}"`);
   for (const never of ['keeps the answer', 'in the same phase', 'the gate can open', 'with the gate open', 'stays open for', 'the gate then stays']) assert.ok(!all.includes(never), `says "${never}"`);
+});
+
+// "Not measured" is true only of the studies cited, and only up to the day of the commit they come from. Six kinds of public
+// statement say it. The day is written here by hand, from the committer line of the pinned commit; two of the six change with
+// the wall and are tested in model.test.mjs, for every state a reader can reach.
+const CUTOFF = 'December 23, 2026';
+test('every standing statement about what was not measured names the research cutoff', () => {
+  const plain = (s) => s.replace(/<!--.*?-->|<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+  const part = (re) => plain(re.exec(markup)[1]), item = (start) => [...markup.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => plain(m[1])).find((t) => t.startsWith(start));
+  assert.ok(part(/<p class="lede">([\s\S]*?)<\/p>/).includes(`Each doorway is one act at one moment in one vault: open if WalletWall's Quantum Lab saw it accepted, bricked up if the lab saw it refused, dashed if not measured (research cutoff: ${CUTOFF}), even where the rules would allow it.`), 'the introduction');
+  assert.ok(part(/<h2 id="h-tried">[\s\S]*?<p class="narrow">([\s\S]*?)<\/p>/).endsWith(`a dashed one means that no properly made call of that act is on record for that moment in that vault's run (research cutoff: ${CUTOFF}).`), 'the tables');
+  assert.ok(item('One uninterrupted run.').includes(`(research cutoff: ${CUTOFF})`), 'the limits');
+  assert.ok(part(/<dt><span class="tag unresolved">[\s\S]*?<\/dt>([\s\S]*?)(?=<dt>|<\/dl>)/).includes(`Not measured means that the studies cited here have no call for that moment that was properly made, or sent again with nothing in it out of date, in a vault with the same contract and settings. Not measured here means that they have one, made to another vault (research cutoff: ${CUTOFF}). The moment includes whether a cancellation is left, and for Cancel how many were used.`), 'the kinds of evidence');
+  assert.match(part(/<h2 id="h-ledger">[\s\S]*?<p class="narrow">([\s\S]*?)<\/p>/), new RegExp(`one commit of the lab's public repository, made on ${CUTOFF} \\(UTC\\)\\. That day is the research cutoff: `), 'the ledger says where the day comes from');
+});
+
+// ---------------------------------------------------------------- the cancellations that are left
+test('the allowance stands beside the answer from the first moment on, without the script too, and says what it is not', () => {
+  const line = /<p class="left" id="left">([\s\S]*?)<\/p>/.exec(markup.replace(/<!--.*?-->/g, '')), now = /<div class="now">([\s\S]*?)\n  <\/div><\/div>/.exec(markup)[1];
+  assert.equal(line[1].replace(/<[^>]+>/g, ''), 'Cancellation allowance: 2 of 2 left until the next takeover. Only the Cancel doorway shows if a cancellation was accepted at this moment.');
+  assert.match(line[1], /^<span id="left-n">Cancellation allowance: 2 of 2 left<\/span><span class="left-x">/);
+  assert.ok(now.indexOf('id="answer"') < now.indexOf('id="left"') && now.indexOf('id="left"') < now.indexOf('id="next"'), 'between the answer and the buttons, in the bar that stays in view on a phone');
+  // it is text: no picture of a level, and nothing that would take it off a screen or away from a screen reader
+  assert.doesNotMatch(line[0], /hidden|aria-|<i\b|<svg|role=/);
+  const css = text('src', 'style.css');
+  for (const m of css.matchAll(/([^{}]*\.left(?![\w-])[^{}]*)\{([^}]*)\}/g)) assert.doesNotMatch(m[2], /display:none|visibility|opacity|clip|text-indent|font-size:0/, m[1]);
+  assert.match(markup, /<p id="pick-left" hidden><\/p>/);
+  // the count on the wall is the scene's own, and the limits say so
+  assert.ok(markup.includes('numbers the keys and the verifiers as a scene uses them. The cancellations that are left are counted the same way.'));
+  assert.ok(markup.includes('Cancel stands only for calls made with the same number used. The other doorways tell only whether one is left, and their evidence says where a call was made with another number used.'));
+});
+
+// ---------------------------------------------------------------- what a later study adds
+const words = (s) => s.replace(/<!--.*?-->|<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&#160;/g, ' ').replace(/\s+/g, ' ').replace(/ ([.,)])/g, '$1').trim();
+const LATER = /<h3 class="sub-h" id="h-later">([\s\S]*?)<\/section>/, laterRows = () => [...LATER.exec(markup)[1].matchAll(/<tr data-ref="([^"]+)">([\s\S]*?)<\/tr>/g)].map((m) => [m[1], [...m[2].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => words(c[1])), m[2]]);
+// by hand: every second at which one of the fifty was made, and the words for it. None of them names a stop that stands for more.
+const SECOND = { '': 'No request', 1: 'One second after the request', 13: '13 seconds after the request', 1010: '1,010 seconds after the request', 1050: '1,050 seconds after the request', 1060: '1,060 seconds after the request', 1070: '1,070 seconds after the request', 1072: '1,072 seconds after the request', 604799: 'One second before day 7', 604800: 'The first second of day 7', 1814399: 'One second before day 21', 1814400: 'The first second of day 21', 1814501: 'Day 21, 101 seconds in', 1814502: 'Day 21, 102 seconds in', 1814503: 'Day 21, 103 seconds in', 1814600: 'Day 21, 200 seconds in' };
+const OFF_THE_STOPS = ['vc:p2-spend-in-the-second-of-its-deadline', 'vc:p2-cancellation-in-the-second-of-its-deadline', 'vc:p2-withdrawal-in-the-second-of-its-deadline', 'vc:p2-second-replacing-initiation', 'vc:p2-second-ordinary-initiation', 've:e16-spend', 've:e17'];
+// by hand, from the lab's plan: earlier calls that it kept and sent again, unchanged, at moments the wall leaves dashed
+const REPEATS = ['ve:e11-the-same-initiation-sent-again', 've:e14-the-same-initiation-at-the-expiry', 've:e14-the-same-ordinary-initiation-at-the-expiry', 've:e15-the-same-initiation-at-the-expiry', 've:e15-the-same-initiation-in-the-last-live-second', 've:e16-the-same-initiation-sent-again', 've:e16-the-same-ordinary-initiation-sent-again'];
+
+test('the later study has lists of its own: forty-three calls and seven repeats, each once, with its act, its second, its outcome, its study and its vault', () => {
+  const rows = laterRows();
+  assert.deepEqual(rows.map(([ref]) => ref).sort(), Object.keys(data.later.calls).sort());
+  assert.deepEqual([rows.length, rows.filter(([ref]) => !REPEATS.includes(ref)).length], [50, 43]);
+  assert.deepEqual([...new Set(Object.values(data.later.calls).map((c) => c.since))].sort((a, b) => a - b), Object.keys(SECOND).sort((a, b) => a - b), 'the seconds written here by hand are all there are');
+  for (const [ref, cells, row] of rows) {
+    const c = data.later.calls[ref], act = data.acts.find((a) => a.id === c.act).name;
+    assert.deepEqual([cells[0], cells[1]], [act, SECOND[c.since]], ref);
+    assert.equal(cells[3], c.outcome === 'ACCEPT' ? 'Accepted' : `Refused. ${data.reasons[c.outcome].short}`, ref);
+    assert.equal(cells[4], `Lab #34, vault ${ref.split(':')[0]} ${ref.startsWith('dc:') ? 'First' : 'Second'} prototype's contract`, ref);
+    assert.ok(row.includes(`data-later="${ref}"`), `${ref}: its evidence can be opened`);
+  }
+  // the names of the buttons tell the fifty apart, and begin with the word that is seen
+  const names = rows.map(([, , row]) => /<button\b[^>]* aria-label="([^"]*)"[^>]*>Evidence<\/button>/.exec(row)[1]);
+  assert.equal(new Set(names).size, 50); for (const n of names) assert.match(n, /^Evidence: /);
+});
+
+test('the situation of a later call is said in full: the verifier, the request, how the last one ended and the cancellations used', () => {
+  // by hand, from the lab's scripts
+  const at = Object.fromEntries(laterRows().map(([ref, cells]) => [ref, cells[2]]));
+  assert.equal(at['vc:p2-spend-in-the-second-of-its-deadline'], 'The verifier answers. A request for a new key and verifier.');
+  assert.equal(at['vc:p2-cancellation-in-the-second-of-its-deadline'], 'The verifier answers. A request for a new key and verifier. No cancellation used.');
+  assert.equal(at['vc:p1-withdrawal-with-the-verifier-dead-in-the-last-live-second'], 'The verifier is silent. A request for a new key and verifier.');
+  assert.equal(at['dc:k4'], 'The verifier answers. A request for a new key. One cancellation used.');
+  assert.equal(at['vc:p0-withdrawal-with-nothing-recorded'], 'The verifier is silent.');
+  assert.equal(at['vc:p3-cancellation-after-the-execution'], 'The verifier answers. The last request ended in a takeover. No cancellation used.');
+  assert.equal(at['ve:e7-replacing-initiation'], 'The verifier answers. The holder had cancelled the last request.');
+  assert.equal(at['ve:e11-spend'], 'The verifier answers. The holder had cancelled the last request. Both cancellations used.');
+  assert.equal(at['ve:e15-spend-at-the-expiry'], 'The verifier is silent. A request for a new key and verifier. Both cancellations used.');
+});
+
+test('the seven made between the stops of the wall stand apart, in sight, each at its own second and in no other moment', () => {
+  const part = LATER.exec(markup)[1], [seen, folded] = part.split('<details'), ref = (s) => [...s.matchAll(/<tr data-ref="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(ref(seen).sort(), [...OFF_THE_STOPS].sort());
+  assert.equal(ref(folded).length, 36);
+  for (const [r, cells] of laterRows().filter(([x]) => OFF_THE_STOPS.includes(x))) assert.doesNotMatch(cells[1], /first minutes|^Day \d+$|first second/, r);
+  assert.match(words(seen), /seven were made at seconds for which the wall has no stop\. Each keeps its own second\. Those of day 0 came after the first minutes, which end here at 1,000 seconds; those of day 21 came after its first second\./);
+});
+
+test('an earlier call that the lab sent again stands in a list of its own, and the page says how many there are and that it counts none', () => {
+  const part = LATER.exec(markup)[1], lists = part.split('<details'), refs = (s) => [...s.matchAll(/<tr data-ref="([^"]+)">/g)].map((m) => m[1]);
+  assert.equal(lists.length, 3);
+  assert.deepEqual(refs(lists[2]).sort(), REPEATS);
+  assert.deepEqual(Object.keys(data.later.calls).filter((ref) => data.later.calls[ref].again).sort(), REPEATS);
+  for (const must of ['In one of these vaults the lab also sent nine earlier calls again, unchanged, while nothing in them had gone out of date.', 'This page calls each of them a repeat and does not count it as properly made, so they are not among the 135.', 'Of these repeats, two fall on doorways that the wall\'s own runs had filled, and had the same answer.', 'The other seven fall on dashed doorways. The words of those doorways name them, and each keeps its own second.'])
+    assert.ok(words(lists[1]).includes(must), `in sight, before the list, it does not say "${must}": ${words(lists[1]).slice(-700)}`);
+  assert.match(words(lists[2]), /The seven repeats at dashed doorways Act When /, 'the name of the list');
+  assert.deepEqual([...new Set([...REPEATS, ...made.agreeAgain].map((ref) => ref.split(':')[0]))], ['ve'], 'one vault');
+});
+
+test('the page says what it does with the later study: how many calls, how many agree, and that no two runs are joined', () => {
+  const said = words(LATER.exec(markup)[1].split('<table')[0]);
+  for (const must of ['Of these, three have the same settings as the vaults on the wall.', 'the lab made 135 properly made calls of the six acts', '92 fall on doorways that the wall\'s own runs had filled, and every one had the same answer', 'The other 43 fall on doorways that are dashed on the wall', 'Each of these vaults is a run of its own, so no doorway and no scene on this page uses its calls, and no two runs are joined.', 'the doorway stays dashed, and the words of that doorway say what another vault answered', 'For two of them the tables above show a filled cell: the tables tell neither how many cancellations were used nor how the last request ended, and for these calls the wall does.', 'The lab tried 40 of the 43 on a copy of the vault that was then thrown away; the evidence says which.', 'their 89 properly made calls of the six acts are left out']) assert.ok(said.includes(must), `does not say "${must}": ${said}`);
+  // its own words, from its own record: how many vaults, that the contracts are the same, and that the review is not edited
+  for (const id of ['later-five', 'later-same', 'unedited']) { assert.equal(data.quotes[id].file, 'research/GEN2-RECOVERY-CONFORMANCE-04.md'); assert.ok(LATER.exec(markup)[1].includes(`GEN2-RECOVERY-CONFORMANCE-04.md#L${data.quotes[id].line.replace('-', '-L')}"`), id); }
+});
+
+test('a later call never looks like a doorway: the list has no drawn cell, and the tables of the wall\'s vaults hold none of its calls', () => {
+  assert.doesNotMatch(LATER.exec(markup)[1], /class="g[ "]|class="gl"|g--open|g--refused|class="tried"/);
+  const own = [...markup.matchAll(/<table class="tried">([\s\S]*?)<\/table>/g)].map((m) => m[1]).join('');
+  assert.doesNotMatch(own, /data-later|data-ref/);
+  assert.equal(count(markup, /data-later="/g), 50, 'and nowhere else on the page');
+});
+
+test('the calls that fill no table are told apart: changed on purpose, sent again, or about who sits as a guardian', () => {
+  assert.ok(words(markup).includes('The others were changed on purpose, for example by leaving out a signature, or were earlier calls sent again, or were about who sits as a guardian.'));
+  assert.equal(data.figures.filled.caveat, 'The other calls to them were changed on purpose, for example by leaving out a signature, or were earlier calls sent again, or were about who sits as a guardian.');
+});
+
+// The table of figures stands in the order of their names. A line that leans on "those" or "the same vault" leans on whatever
+// stands above it, which is another figure than the one that was meant.
+test('every line of the ledger can be read alone, and says of which calls and vaults it is a count', () => {
+  const ids = [...markup.matchAll(/<tr id="fig-([a-z0-9-]+)">/g)].map((m) => m[1]);
+  assert.deepEqual([ids, ids.length], [Object.keys(data.figures).sort(), 32], 'positive control: the order of the names');
+  const shown = new Set(Object.values(data.figures).map((f) => f.display));
+  for (const [id, { meaning, caveat }] of Object.entries(data.figures)) {
+    assert.doesNotMatch(meaning, /\b(of|in) those\b|\bnew ones\b|\bthe same vaults?\b|\bthen\b(?! thrown away)|^(They|It|Those|These)\b/i, `${id}: ${meaning}`);
+    for (const [, n] of meaning.matchAll(/^Of the (\S+) /g)) assert.ok(shown.has(n), `${id}: of the ${n}`);
+    if (/^later-/.test(id)) assert.match(meaning, /\blater study\b/, id);
+    assert.doesNotMatch(caveat, /^No other figure counts them/, `${id}: two do`);
+  }
+  assert.ok(Object.values(data.figures).filter((f) => /^Of the /.test(f.meaning)).length > 7, 'positive control');
+  // what a repeat is, and what it is not: an earlier call sent again. The 92 are properly made calls, and no repeats
+  for (const [id, f] of Object.entries(data.figures)) if (/\brepeats?\b/i.test(`${f.meaning} ${f.caveat}`)) assert.ok(/^later-again-/.test(id) && /\bearlier calls? (of the six acts that the lab )?sent again\b/.test(`${f.meaning} ${f.caveat}`), `${id}: ${f.meaning} ${f.caveat}`);
+  assert.equal(data.figures['later-again-w'].caveat, 'A call sent again is not counted as properly made.');
+});
+
+test('the words "not measured here" mean one thing: another vault was asked. No scene uses them for something else', () => {
+  for (const b of data.moments.flatMap((m) => m.beats)) assert.doesNotMatch(`${b.answer} ${b.say}`, /not measured here/i, b.id);
+  assert.ok(data.moments.flatMap((m) => m.beats).find((b) => b.id === 'cancel-2').say.endsWith('The rest of the wall was not measured at this moment, with both cancellations used.'));
+});
+
+test('no standing sentence claims for every study what holds for the two runs on the wall', () => {
+  const page = words(markup);
+  assert.ok(page.includes('When the lab saw it accepted in these two vaults'), 'the heading over the moments of each act');
+  assert.equal(count(markup, /<span class="nar">In these two vaults the lab saw it accepted <\/span>/g), 6, 'and on a narrow screen its own words, once for each act');
+  for (const order of ['First', 'Second']) assert.ok(markup.includes(`aria-label="${order} prototype, every moment the lab tried in this vault"`), order);
+  assert.ok(page.includes('The lab tried the first minutes after a request and moments close to the beginning of day 7 and of day 21, not the days between.'));
+  // by hand, from the records of all five vaults: nothing between 1,072 seconds and the last second before day 7, nor from there to day 21
+  const seconds = [...Object.values(data.vaults).flatMap((v) => Object.values(v.calls)), ...Object.values(data.later.calls)].filter((c) => c.since).map((c) => Number(c.since));
+  assert.ok(seconds.every((t) => t <= 1072 || (t >= 604799 && t <= 604810) || (t >= 1814399 && t <= 1814600)), String(seconds.filter((t) => t > 1072 && !(t >= 604799 && t <= 604810) && !(t >= 1814399 && t <= 1814600))));
+  for (const [id, part] of [['status-34', 'A product.'], ['finite-34', 'Every order of events.']]) {
+    const item = [...markup.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]).find((t) => words(t).startsWith(part));
+    assert.ok(item.includes(`GEN2-RECOVERY-CONFORMANCE-04.md#L${data.quotes[id].line}"`), `${part} speaks for the later study too`);
+  }
+  assert.match(markup, /which is not an audit\. Some later changes were not read again\.[^\n]*GEN2-RECOVERY-CONFORMANCE-04\.md#L264-L265"[^\n]*GEN2-RECOVERY-CONFORMANCE-04\.md#L269"/);
+});
+
+test('the evidence map holds every call of the later study: the new ones with vault, second and place in the records, the agreeing ones by name, and the vaults left out', () => {
+  const map = text('PROVENANCE.md'), part = map.split('## What a later study adds')[1].split('\n## ')[0];
+  for (const [ref, c] of Object.entries(data.later.calls)) {
+    const row = part.split('\n').filter((l) => l.includes(`| \`${ref}\``));
+    assert.equal(row.length, 1, ref);
+    assert.ok(row[0].includes(c.since === '' ? '| no request |' : `| ${c.since} s |`), `${ref}: ${row[0]}`);
+    assert.ok(row[0].includes(c.outcome === 'ACCEPT' ? '| accepted |' : `| refused as \`${c.outcome}\` |`) && row[0].includes(`\`${c.plan}\``) && row[0].includes(`\`${c.world}\``), ref);
+  }
+  assert.equal(made.agree.length, 92); for (const ref of made.agree) assert.ok(part.includes(`\`${ref}\``), ref);
+  assert.match(part, /`dz`: 39 calls\. `vz`: 50 calls\./);
+  // a call that was sent again names the one it repeats
+  for (const ref of Object.keys(data.later.calls)) assert.equal(part.includes(`| \`${ref}\`*, which is \`${data.later.calls[ref].again}\` sent again |`), REPEATS.includes(ref), ref);
+  assert.deepEqual([...made.agreeAgain].sort(), ['ve:e4-the-same-initiation-sent-again', 've:e8-the-same-initiation-sent-again']); for (const ref of made.agreeAgain) assert.ok(part.includes(`\`${ref}\``), ref);
+  assert.match(part, /An earlier call that the lab sent again, unchanged and with nothing in it out of date, is not counted as properly made\./);
+  assert.match(part, /No doorway and no scene uses them\./);
 });
 
 test('the evidence map gives the second of every call, the count before every cancellation, and the source of every rule', () => {
@@ -159,13 +329,21 @@ test('the page says what the second prototype tried only after its verifier had 
   const ordinary = Object.entries(calls).filter(([, c]) => c.proper && ACTS.includes(c.act) && /\.ordinary\./.test(c.key));
   assert.deepEqual([...new Set(ordinary.map(([, c]) => c.act))].sort(), ['cancelRecovery', 'cancelRecoveryByQuorum', 'executeRecovery']);
   assert.ok(first > 0 && ordinary.length > 3 && ordinary.every(([id]) => Object.keys(calls).indexOf(id) > first), `${ordinary.map(([id]) => id)} after ${Object.keys(calls)[first]}`);
-  assert.match(text('src/page.html').replace(/\s+/g, ' '), /In the second prototype, what follows a request for a new key alone was tried only after the verifier had been replaced once\./);
+  assert.match(text('src/page.html').replace(/\s+/g, ' '), /In the second prototype's run, what follows a request for a new key alone was tried only after the verifier had been replaced once, and so it was in the later study's vault vc\. With the first verifier still in place the studies cited here hold one such call, made to vault ve \(research cutoff: /);
+  assert.ok(data.later.calls['ve:e17-replacing-initiation'].key.includes('.ordinary.'), 'that one; test/provenance.test.mjs looks for others in every vault of that contract');
+  assert.deepEqual([...new Set(Object.values(data.later.calls).filter((c) => c.of === 'B' && c.key.includes('.ordinary.')).map((c) => c.vault))].sort(), ['vc', 've'], 'the page names every vault that such a listed call was made to');
+});
+
+test('the page does not say that the second prototype was never asked to replace its guardians: it cannot be', () => {
+  const said = text('src/page.html').replace(/\s+/g, ' ');
+  assert.match(said, /Replacing the guardians\. In the first prototype the outcome depended on who was being seated, so one doorway could not show it honestly\. The second prototype has no such act\. \{\{c:guardians-first\}\}/);
+  assert.match(data.quotes['guardians-first'].quote, /^`rotateGuardians` \(delayed closure only\)$/);
 });
 
 test('the page says of which vaults the takeovers and the spends were counted', () => {
   // three of the spends were made in vaults that saw no takeover, so "the vaults of the takeovers" would be too few
   const said = text('src/page.html').replace(/\s+/g, ' ');
-  assert.match(said, /takeovers the lab saw accepted in its recovery vaults, the recorded balance was the same before and after every one\. Each of the \{\{v:spends\}\} spends accepted there lowered it/);
+  assert.match(said, /takeovers the lab saw accepted in the recovery vaults of the two studies behind the wall, the recorded balance was the same before and after every one\. Each of the \{\{v:spends\}\} spends accepted there lowered it/);
 });
 
 test('what the page says of a step the visitor takes alone compares no balances: only a derived scene may', () => {
@@ -176,7 +354,7 @@ test('what the page says of a step the visitor takes alone compares no balances:
 
 test('the page keeps the boundaries of the research it presents', () => {
   const seen = markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), all = (seen + ' ' + dataText).toLowerCase();
-  for (const must of ['Both vaults here are experimental prototypes on a simulated chain.', 'GEN2_NOT_ADMITTED', 'measures nothing itself', 'were tried on a copy of the vault that was then thrown away.', 'by an AI reviewer, which is not an audit', 'These are two separate prototypes, and no vault that combines them is shown here.', 'This page takes no position on them.', 'the asset is made up', 'Not measured']) assert.ok(seen.includes(must), must);
+  for (const must of ['Both vaults here are experimental prototypes on a simulated chain.', 'The Vault\'s own status for them stays GEN2_NOT_ADMITTED.', 'measures nothing itself', 'were tried on a copy of the vault that was then thrown away.', 'by an AI reviewer, which is not an audit', 'These are two separate prototypes, and no vault that combines them is shown here.', 'This page takes no position on them.', 'the asset is made up', 'Not measured']) assert.ok(seen.includes(must), must);
   for (const never of ['quantum-proof', 'quantum-secure', 'quantum-safe', 'q-day', 'unhackable', 'hacked', 'guaranteed', 'unsafe wallet', 'production-ready', 'production ready', 'trustless', 'successor', 'gen2_admitted', 'rv-1', 'rv-2']) assert.ok(!all.includes(never), `says "${never}"`);
   assert.doesNotMatch(dataText, /0x[0-9a-fA-F]{40}\b/, 'no address');
 });
