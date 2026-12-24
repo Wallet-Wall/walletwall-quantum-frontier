@@ -1,0 +1,44 @@
+# The Living Recovery (recovery/): prepare the research cache, rebuild the page from its sources and the pinned research
+# and compare it byte for byte with the committed dist/, then run every test (the evidence, the state machine against the
+# sealed calls, the page, the build at the command line, and the repository files the exhibit relies on). The research
+# cache is the ONE step that uses the network: it fetches the pinned commit of walletwall-quantum-lab by its exact id at
+# depth one, and, only to report later research, that repository's main by name (failing to fetch main is a warning, never
+# a failure). The build and the tests then run with git transports disabled. Actions pinned by commit, as in
+# quantum-lab.yml. Runs only for this folder, this file, and the four root files the exhibit's own tests read.
+name: recovery
+
+on:
+  pull_request:
+    paths: ["recovery/**", ".github/workflows/recovery.yml", ".gitattributes", "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md"]
+  push:
+    branches: [main]
+    paths: ["recovery/**", ".github/workflows/recovery.yml", ".gitattributes", "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: recovery
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.16.0"
+      - name: Research cache (the pinned research commit by id, and the Lab's main to report later research)
+        run: node tools/fetch-research.mjs --head
+      - name: The page is a reproducible build of its sources and the pinned research (offline)
+        env:
+          GIT_ALLOW_PROTOCOL: none
+        run: node tools/build.mjs --check
+      - name: Tests (TAP, UTC, offline)
+        env:
+          GIT_ALLOW_PROTOCOL: none
+          TZ: UTC
+        run: node --test --test-reporter=tap test/build.test.mjs test/model.test.mjs test/page.test.mjs test/provenance.test.mjs test/repo.test.mjs

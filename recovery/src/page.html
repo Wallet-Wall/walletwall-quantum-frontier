@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WalletWall | Recovery</title>
+<meta name="claude:search" content="The Living Recovery, a WalletWall research exhibit: when something goes wrong with a vault, who can still act? One wall with a doorway for each act: spend, cancel, withdraw, name a new key, name a new key and verifier, take over. Visitors walk through eight moments, from an ordinary day to a lost key, a silent verifier, a cancelled request, a takeover and an expired request, and move a request through its waiting period. Every doorway is read from sealed test records, and says Not measured where they give no answer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+%%FONTS%%
+%%STYLE%%
+</style>
+<noscript><style>.moments,.deck,.pick,.btn,.lk,.needs tr>:last-child{display:none}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#stage">Skip to the wall</a>
+<header class="top">
+  <div class="wrap top-in">
+    <p class="brand"><span class="mk mk--s" data-n="WW"></span>WalletWall <span class="brand-x">The Living Recovery</span></p>
+    <nav class="scroll top-nav" aria-label="Sections">
+      <a href="#stage">Wall</a><a href="#money">Control and money</a><a href="#needs">What each act needs</a><a href="#tried">What was tried</a><a href="#limits">Limits</a><a href="#ledger">Ledger</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="stage" id="stage" aria-labelledby="h1">
+  <div class="wrap">
+    <h1 id="h1">When something goes wrong, who can still act?</h1>
+    <p class="lede">A vault is an account with rules about who may act: a holder with a key, and {{v:seats-w}} guardians, any {{v:quorum-w}} of whom can name a new key. Each doorway is one act at one moment: open if WalletWall's Quantum Lab saw it accepted then, bricked up if the lab saw it refused, dashed if it was not measured, even where the rules would allow it. Both vaults here are experimental prototypes on a simulated chain.</p>
+    <nav class="moments still" id="moments" aria-label="Eight moments">
+%%MOMENTS%%
+      <p class="moment-n" id="moment-n" aria-hidden="true">%%MOMENT%%</p>
+    </nav>
+  </div>
+
+  <div class="now"><div class="wrap now-in">
+    <p class="answer" id="answer">%%ANSWER%%</p>
+    <div class="deck">
+      <button type="button" class="btn" id="back">Back</button>
+      <button type="button" class="btn btn--primary" id="next">Next</button>
+    </div>
+  </div></div>
+  <noscript><div class="wrap"><p class="note nojs">This is the first moment, an ordinary day. The others need JavaScript. The tables further down do not, and hold every recorded answer the wall can show.</p></div></noscript>
+
+  <div class="elev-c">
+    <div class="elev still" id="wall">
+      <i class="mass mass--1" aria-hidden="true"></i><i class="mass mass--2" aria-hidden="true"></i><i class="mass mass--3" aria-hidden="true"></i>
+
+      <div class="ver" role="group" aria-labelledby="ver-l" data-now="answers" data-fixed>
+        <p class="ver-l" id="ver-l"><span class="keyb" id="key-ver">Verifier 1</span></p>
+        <div class="track" id="ver-t">
+          <button type="button" class="stop" data-verifier="answers" aria-pressed="true">Answers</button>
+          <button type="button" class="stop" data-verifier="silent" aria-pressed="false">Silent</button>
+        </div>
+        <p class="ver-x" id="ver-x">%%VERIFIER%%</p>
+      </div>
+
+      <div class="bay bay--holder" role="group" aria-labelledby="ins-holder">
+        <p class="ins" id="ins-holder"><span class="ins-t">Holder</span> <span class="keyb" id="key-holder">Key 1</span></p>
+%%HOLDER%%
+      </div>
+
+      <div class="bay bay--guardians" role="group" aria-labelledby="ins-guardians">
+        <p class="ins" id="ins-guardians"><span class="ins-t">Guardians</span> <span class="ins-x">any {{v:quorum-w}} of {{v:seats-w}}</span></p>
+%%GUARDIANS%%
+      </div>
+
+      <div class="bay bay--gate" role="group" aria-labelledby="ins-gate">
+        <div class="rail" id="rail">
+          <p class="rail-none" id="rail-none">No request is live.</p>
+          <div class="rail-t" aria-hidden="true"><i class="rail-e"></i></div>
+          <span class="rail-d" data-at="start" aria-hidden="true">Day 0</span><span class="rail-d" data-at="open" aria-hidden="true">Day {{v:day-open}}</span><span class="rail-d" data-at="close" aria-hidden="true">Day {{v:day-close}}</span>
+          <i class="plumb" data-at="open" aria-hidden="true"></i><i class="plumb" data-at="close" aria-hidden="true"></i>
+          <label class="vh" for="time">Time since the request</label>
+          <input type="range" id="time" min="0" max="2073600" step="1" value="0" disabled>
+          <div class="stone" id="stone" aria-hidden="true"><span class="stone-v" id="stone-v"></span><span class="stone-k" id="stone-k"></span></div>
+          <p class="stone-d" id="stone-d" aria-hidden="true"></p>
+        </div>
+        <p class="ins" id="ins-gate"><span class="ins-t">New key</span> <span class="keyb" id="key-new">Key 2</span></p>
+%%GATE%%
+      </div>
+
+      <div class="ground" id="ground"><span class="ground-b" id="ground-b" aria-hidden="true"></span><p class="ground-t" id="ground-t">Outside the vault: nothing yet.</p></div>
+    </div>
+  </div>
+
+  <div class="wrap strip">
+    <div class="told">
+      <p class="told-t" id="told">%%TOLD%%</p>
+      <p class="told-e"><span id="told-k">{{tag:measured}}</span><button type="button" class="lk" id="told-ev">Show the evidence</button></p>
+      <ul class="sig-key">
+        <li><span class="sigs sigs--ink"><i class="sig sig--older">EC</i></span> An older kind of signature, ECDSA.</li>
+        <li><span class="sigs sigs--ink"><i class="sig sig--newer">PQ</i></span> A newer kind, ML-DSA-65. A verifier has to check it.</li>
+      </ul>
+    </div>
+    <div class="pick" id="pick">
+      <h2 class="pick-h" id="pick-h"></h2>
+      <p><b id="pick-is"></b> <span id="pick-why"></span></p>
+      <p id="pick-needs"></p>
+      <p class="pick-e"><button type="button" class="btn" id="do" hidden></button><button type="button" class="lk" id="pick-ev">Show the evidence</button></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="money" aria-labelledby="h-money">
+  <div class="wrap two">
+    <div>
+      <h2 id="h-money">Getting <span class="wall">control</span> back is not getting money back</h2>
+      <p>A takeover changes whose signatures the vault obeys. It is not a transfer.</p>
+      <p>Across the {{v:takeovers}} takeovers the lab saw accepted in its recovery vaults, the recorded balance was the same before and after every one. Each of the {{v:spends}} spends accepted there lowered it by {{v:unit}} units, and no accepted call raised it.</p>
+      <p>After a takeover the old key's spends were refused. {{c:installed}} Later the guardians named that key, it took over, and its spend was accepted. {{c:named-again}} No call the lab made brought back what that key had already sent.</p>
+      <p>{{tag:derived}} <span class="note">from balances the lab recorded. The asset is made up.</span></p>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Recorded balances">
+      <table class="bal">
+        <caption>The second prototype's vault at four points of its run</caption>
+        <thead><tr><th scope="col">What happened</th><th scope="col" class="num">In the vault</th><th scope="col">Outside</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">At the start</th><td class="num">{{v:mint}}</td><td>nothing</td></tr>
+          <tr><th scope="row">Key 1 spends</th><td class="num">{{v:after-b}}</td><td><i class="unit"></i><span class="vh">one spend</span></td></tr>
+          <tr class="hot"><th scope="row">Key 2 takes over</th><td class="num">{{v:after-b-takeover}}</td><td><i class="unit"></i><span class="vh">still one spend</span></td></tr>
+          <tr><th scope="row">Key 2 spends</th><td class="num">{{v:after-b-next}}</td><td><i class="unit"></i><i class="unit"></i><span class="vh">two spends</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="needs" aria-labelledby="h-needs">
+  <div class="wrap">
+    <h2 id="h-needs">What each <span class="wall">act</span> needs</h2>
+    <p class="narrow">A signature of the older kind stands on its own. One of the newer kind has to be checked by a verifier, so an act that needs it stops when that verifier does. Before the guardians can name a new verifier, the second prototype tests whether the one in place still answers. {{c:tested}} It tests at the request, not at the takeover: the lab saw a takeover replace a verifier that was answering again. {{c:nobody}}</p>
+    <table class="needs stack">
+      <thead><tr><th scope="col">Act</th><th scope="col">Signatures</th><th scope="col">Checked by</th><th scope="col">When the lab saw it accepted</th><th scope="col">Evidence</th></tr></thead>
+      <tbody>
+%%NEEDS%%
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec" id="tried" aria-labelledby="h-tried">
+  <div class="wrap">
+    <h2 id="h-tried">What the lab <span class="wall">tried</span></h2>
+    <p class="narrow">The lab made {{v:calls}} calls to these two vaults. Of those, {{v:filled}} were properly made calls of the six acts, and they alone fill these tables. The others were changed on purpose, for example by leaving out a signature or sending an earlier call again, or they were about who sits as a guardian. Of the {{v:filled}}, {{v:trials}} were tried on a copy of the vault that was then thrown away. {{c:trial}} Sorting the calls into situations is this page's work; the outcomes are the lab's. Each row is one moment. A filled cell stands for the calls made then and for no other time; a dashed one means that no properly made call of that act is on record for that moment.</p>
+%%TRIED%%
+  </div>
+</section>
+
+<section class="sec" id="limits" aria-labelledby="h-limits">
+  <div class="wrap">
+    <h2 id="h-limits">Where the way out <span class="wall">ends</span></h2>
+    <p class="narrow">In the second prototype, the way out of a silent verifier is to name a new key and a new verifier together. The lab recorded its limits in other vaults of the same study.</p>
+    <ul class="cases">
+%%CASES%%
+    </ul>
+    <div class="two two--limits">
+      <div>
+        <h3 class="sub-h">What this page does not show</h3>
+        <ul class="lim">
+          <li>That either contract is correct or safe. Of the first, the lab writes: {{q:not-shown-28}} {{c:not-shown-28}} Of the second: {{q:not-shown}} {{c:not-shown}}</li>
+          <li>A product. {{c:status-28}} {{c:status}} Both vaults are experimental prototypes on a local simulated chain. {{c:simulated-28}} {{c:simulated}} The Vault's own status for them stays GEN2_NOT_ADMITTED. {{c:admitted}}</li>
+          <li>Every order of events. {{q:finite}} {{c:finite}}</li>
+          <li>One uninterrupted run. Each scene is a set of situations the lab reached in one long scripted run per vault. The page puts them in its own order and numbers the keys and the verifiers as a scene uses them. In the second prototype, what follows a request for a new key alone was tried only after the verifier had been replaced once. Many calls were tried on a copy of the vault that was then thrown away; the evidence says which.</li>
+          <li>Every moment. The lab tried the first minutes after a request and the seconds around day {{v:day-open}} and day {{v:day-close}}, not the days between. The stop at day 0 stands for the calls of the first minutes after the request. At every other stop a filled doorway stands for one second. Take over is drawn as wide as the days the vault sets for it, from day {{v:day-open}} until day {{v:day-close}} begins. That width is a setting, not a result. With no request no clock runs, and a filled doorway stands for the situation. The holder's cancellations are counted, so Cancel stands only for calls made with the same number used. The other doorways tell only whether one is left. A rule written under a dashed doorway comes from the documents. It is not a result.</li>
+          <li>How a verifier really fails. Here a test verifier fails every call. {{c:outage}}</li>
+          <li>Replacing the guardians. In the first prototype the outcome depended on who was being seated, so one doorway could not show it honestly. In the second it was not tried.</li>
+          <li>One vault that does everything. These are two separate prototypes, and no vault that combines them is shown here.</li>
+          <li>Real people, keys or money. The keys were made for the tests and the asset is made up.</li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="sub-h">Decisions still open</h3>
+        <p class="note">{{q:owner}} {{c:owner}} This page takes no position on them. They are:</p>
+        <ul class="lim">
+%%DECISIONS%%
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="ledger" aria-labelledby="h-ledger">
+  <div class="wrap">
+    <h2 id="h-ledger">The <span class="wall">ledger</span></h2>
+    <p class="narrow">This page explains published research and measures nothing itself. The counts and comparisons it marks as derived are its own work. The research all comes from one commit of the lab's public repository: <a class="cite hash" href="%%REPO%%">%%COMMIT%%</a></p>
+    <h3 class="sub-h">Studies</h3>
+    <table class="studies stack">
+      <thead><tr><th scope="col">Study</th><th scope="col">What it gives this page</th><th scope="col">Pinned to</th></tr></thead>
+      <tbody>
+%%STUDIES%%
+      </tbody>
+    </table>
+    <p class="note">Each study says how it was reviewed: by an AI reviewer, which is not an audit. Some later changes were not read again. {{c:reviewed-28}} {{c:reviewed-29}} {{c:reviewed-32}}</p>
+    <div class="two">
+      <div>
+        <h3 class="sub-h">Kinds of evidence</h3>
+        <p class="note">The six kinds and their meanings are the Living Exhibit's, unchanged. The second line says how this page uses each.</p>
+        <dl class="kinds">
+%%KINDS%%
+        </dl>
+        <p class="note">The table of figures also has {{tag:setting}}: a value set before a run, such as the length of the wait. It is not a result.</p>
+      </div>
+      <div>
+        <h3 class="sub-h">This page's data</h3>
+        <p class="note">The calls, scenes, figures and quotations travel in this page as one text. Its SHA-512 was recorded when the page was built:</p>
+        <p class="digest" id="digest-rec">%%DIGEST%%</p>
+        <p><button type="button" class="btn" id="hash">Compute it here</button></p>
+        <p class="digest" id="digest-now"></p>
+        <p class="note" id="verdict" aria-live="polite"></p>
+      </div>
+    </div>
+    <details class="more"><summary>Figures and where they come from</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Figures"><table class="ledger-t"><thead><tr><th scope="col">Shown</th><th scope="col">Meaning</th><th scope="col">Kind</th><th scope="col">Source</th></tr></thead><tbody>
+%%FIGURES%%
+      </tbody></table></div>
+    </details>
+    <details class="more"><summary>Sentences quoted from the studies</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Quotations"><table class="ledger-t"><thead><tr><th scope="col">Sentence</th><th scope="col">Source</th></tr></thead><tbody>
+%%QUOTES%%
+      </tbody></table></div>
+    </details>
+  </div>
+</section>
+</main>
+
+<footer class="foot"><div class="wrap"><p>WalletWall. The Living Recovery, an interactive research exhibit. It loads nothing, sends nothing and stores nothing.</p></div></footer>
+
+<dialog id="ev" aria-labelledby="ev-h"><div class="ev-in"><h2 id="ev-h" tabindex="-1"></h2><div id="ev-b"></div><form method="dialog"><button class="btn btn--primary" value="close">Close</button></form></div></dialog>
+<p class="vh" id="say" aria-live="polite"></p>
+
+<script type="application/json" id="recovery-data">%%DATA%%</script>
+<script>
+%%SCRIPT%%
+</script>
+</body>
+</html>

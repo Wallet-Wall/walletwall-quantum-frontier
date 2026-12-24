@@ -1,0 +1,435 @@
+/* The Living Recovery. WalletWall's language (mortar paper, terracotta brick, charcoal) and the sibling exhibits' tokens
+   and controls. Its own idea is one wall: charcoal is the wall, paper is the light through an open doorway, brick is a
+   doorway closed, and a dashed outline on bare wall is a doorway that was not measured. Brick is never a background here.
+   One palette in every viewer theme: the brand defines no dark theme. */
+:root{
+  color-scheme:light;
+  --paper:#F5EAD4;--stone:#E9D3AD;--stone-low:#B99568;
+  --ink:rgba(30,26,20,.88);--ink-2:rgba(30,26,20,.68);--ink-solid:#37322A;
+  --rule:rgba(139,49,32,.3);--hair:rgba(139,49,32,.16);
+  --terra:#BF4E32;--terra-ink:#A8402A;--terra-dark:#8B3120;
+  --brick-1:#A93F2A;--brick-2:#9F3928;--brick-3:#B1452F;
+  --char:#2B2B2E;--mortar:#2B2B2E;--cream:#F5F1E8;--cream-2:rgba(245,241,232,.78);--cream-3:rgba(245,241,232,.6);--cream-hair:rgba(245,241,232,.2);
+  --display:'Sora',ui-sans-serif,system-ui,sans-serif;
+  --text:'Manrope',ui-sans-serif,system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --travel:cubic-bezier(.45,0,.25,1);--ease-out:cubic-bezier(.22,1,.36,1);--settle:280ms;--fast:140ms;
+  --m:clamp(16px,5vw,72px);--mark:#B94A31;
+  --ground:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='56' viewBox='0 0 112 56'%3E%3Cg fill='none' stroke='%23B99568' stroke-width='1' stroke-opacity='.5'%3E%3Cpath d='M0 .5H112M0 28.5H112M.5 0V28M56.5 0V28M28.5 28V56M84.5 28V56'/%3E%3C/g%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;min-width:0;scrollbar-width:thin}
+html{scroll-padding-top:16px;scrollbar-color:var(--char) var(--paper);background:var(--paper);-webkit-text-size-adjust:100%}
+::-webkit-scrollbar{width:8px;height:8px;background:var(--paper)}
+::-webkit-scrollbar-thumb{background:var(--char);border:2px solid var(--paper);border-radius:0}
+::-webkit-scrollbar-thumb:hover{background:var(--terra)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--text);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,dl,dd,ul,ol,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+i{font-style:normal}
+[hidden]{display:none!important}
+p{text-wrap:pretty}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--terra);outline-offset:3px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:1440px;margin:0 auto;padding:0 var(--m);position:relative}
+.scroll{overflow-x:auto;max-width:100%}
+.scroll:hover,.scroll:focus-visible{scrollbar-color:var(--terra) var(--paper)}
+.note{font-size:14px;line-height:1.55;color:var(--ink-2)}.nojs{padding:6px 0 16px}
+.narrow{max-width:72ch}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--char);color:var(--cream);padding:10px 14px;z-index:50}
+.skip:focus{left:8px}
+
+/* ---------- the six kinds, as the siblings draw them: 2:1 brick marks, always beside their word ---------- */
+.tag{display:inline-flex;align-items:center;gap:7px;font:600 13px/1.3 var(--text);color:inherit;white-space:nowrap;vertical-align:baseline}
+.tag::before{content:"";flex:none;width:16px;height:8px;border:1px solid var(--mark)}
+.tag.measured::before{background:var(--mark)}
+.tag.simulated::before{background:linear-gradient(90deg,var(--mark) 50%,transparent 50%)}
+.tag.published::before{background:linear-gradient(var(--mark),var(--mark)) center/8px 1px no-repeat}
+.tag.derived::before{background:linear-gradient(to bottom right,transparent 49%,var(--mark) 50%)}
+.tag.conditional::before{background:repeating-linear-gradient(-63deg,var(--mark) 0 1px,transparent 1px 4px)}
+.tag.unresolved::before{border-style:dashed}
+.tag.setting::before{display:none} /* a value set before a run is not a kind of evidence */
+.mk{display:inline-flex;align-items:center;justify-content:center;vertical-align:top;position:relative;background:var(--terra);color:#fff;font:600 11px/1 var(--mono);width:28px;height:14px;border-radius:1px;box-shadow:0 1px 0 var(--terra-dark)}
+.mk::after{content:attr(data-n)}
+.mk--s{margin-right:10px;top:4px}
+/* The paper's own wall behind one word of a heading, and nowhere else. */
+.wall{position:relative;isolation:isolate}
+.wall::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-.5em -1.2em;opacity:.9;background:var(--ground) center/112px 56px;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+
+/* ---------- masthead ---------- */
+.top{border-bottom:1px solid var(--rule)}
+.top-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 24px;padding-top:4px;padding-bottom:4px}
+.brand{font:700 15px/1.3 var(--display);color:var(--ink-solid);padding:9px 0}
+.brand-x{font-weight:500;color:var(--ink-2);margin-left:8px}
+.top-nav{display:flex;gap:18px;white-space:nowrap;scroll-padding-inline:60px}
+.top-nav a{flex:none;font:600 14px/1 var(--text);text-decoration:none;padding:15px 0 13px;border-bottom:1.5px solid transparent}
+.top-nav a:hover{border-bottom-color:var(--terra)}
+
+/* ---------- the question ---------- */
+.stage{padding-top:clamp(16px,1.6vw,24px)}
+h1{font:600 clamp(28px,3.3vw,46px)/1.08 var(--display);letter-spacing:-.015em;color:var(--ink-solid);text-wrap:balance}
+.lede{margin-top:10px;max-width:112ch;font-size:16px;line-height:1.5;color:var(--ink-2)}
+h2{font:600 clamp(23px,2.4vw,32px)/1.15 var(--display);color:var(--ink-solid);letter-spacing:-.01em;text-wrap:balance}
+.sub-h{font:600 18px/1.3 var(--display);color:var(--ink-solid)}
+
+/* ---------- controls: stops on a rule, with one brick that rides to the chosen stop ---------- */
+.track{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1.5px solid var(--ink-solid)}
+.stop{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:baseline;width:100%;cursor:pointer;min-height:44px;padding:12px 10px 4px 0;font:600 14px/1.3 var(--text);color:var(--ink-2)}
+.track>li::before,.track>.stop::before{content:"";position:absolute;top:-5px;width:1.5px;height:9px;background:var(--ink-solid)}
+.track>li{position:relative}
+.stop:hover,.stop[aria-pressed="true"],.stop[aria-current]{color:var(--ink-solid)}
+.stop:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+.stop:disabled{cursor:default}
+.track-b{position:absolute;left:0;top:-7.5px;width:28px;height:14px;display:flex;align-items:center;justify-content:center;background:var(--terra);color:#fff;border-radius:1px;box-shadow:0 1px 0 var(--terra-dark);font:600 11px/1 var(--mono);pointer-events:none;transition:transform var(--settle) var(--travel)}
+.moments{position:relative;display:grid;grid-template-columns:2fr 6fr;gap:0 28px;margin-top:14px}
+.chap-l{font:500 13px/1.3 var(--text);color:var(--ink-2);margin-bottom:12px}
+.stop-n{font:500 12px/1 var(--mono);margin-right:7px}
+.moments .track-b{top:-6px;z-index:1}
+.moment-n{display:none}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:9px 18px;font:600 15px/1.25 var(--text);color:var(--ink-solid);border:1.5px solid var(--ink-solid);background:var(--paper)}
+.btn:hover{box-shadow:inset 0 -3px 0 var(--terra)}
+.btn--primary{background:var(--terra);border-color:var(--terra);color:#fff}
+.btn--primary:hover{background:var(--terra-ink);border-color:var(--terra-ink);box-shadow:none}
+.btn:focus-visible{outline:2px solid var(--terra);outline-offset:3px}
+.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.lk{all:unset;box-sizing:border-box;cursor:pointer;font:600 14px/1.4 var(--text);color:var(--terra-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;padding:10px 0}
+.lk:hover{text-decoration-thickness:2px}
+.lk:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+
+/* ---------- the answer, and the next step ---------- */
+.now{margin-top:8px;background:var(--paper)}
+.now-in{display:flex;align-items:center;justify-content:space-between;gap:14px 40px;min-height:66px}
+.answer{font:600 clamp(20px,2vw,27px)/1.22 var(--display);color:var(--terra-ink);letter-spacing:-.01em;text-wrap:balance}
+.deck{display:flex;gap:10px;flex:none}
+
+/* ---------- the wall ----------
+   --u is one day on the rail and one brick on the wall; --h is a course; --n is how many courses a doorway is high.
+   The rows are shared by every bay, so lintels, thresholds and the rail always line up. The wall runs the full width of
+   the page: --edge is the first column, which brings the first doorway flush with the text above it. */
+/* As wide as the window, and it ends there. What travels on the wall may pass that edge for a moment, and a phone would answer a page wider than its window by zooming out. */
+.elev-c{container:wall/inline-size;margin-top:10px;overflow-x:clip}
+.elev{--w:calc(min(100cqw,1440px) - 2*var(--m));--edge:calc((100cqw - var(--w))/2);--u:24px;--h:14px;--n:12;--sw:64px;position:relative;isolation:isolate;display:grid}
+@supports (width:round(down,1px,1px)){.elev{--u:round(down,calc(var(--w)/44),1px);--h:round(down,calc(var(--u)/2),1px)}}
+.mass{z-index:-1;grid-column:1/-1;background:var(--char)}
+.bay{display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;pointer-events:none}
+.bay>*,.door>*{pointer-events:auto}
+.door{position:relative;display:grid;grid-template-rows:subgrid;pointer-events:none}
+.ins{display:flex;align-items:center;gap:10px;color:var(--cream);white-space:nowrap}
+.ins-t{font:600 17px/22px var(--display)}
+.ins-x{font:500 14px/22px var(--text);color:var(--cream-2)}
+.keyb,.stone-k,.stone-v{display:inline-flex;align-items:center;justify-content:center;width:var(--sw);height:20px;border-radius:1px;background:var(--terra);color:#fff;font:600 12px/1 var(--text);box-shadow:0 1px 0 var(--terra-dark)}
+.keyb.is-out,.keyb.is-slot{background:transparent;box-shadow:none;outline:1px dashed var(--cream-3);outline-offset:-1px;color:var(--cream-2)}
+.keyb.is-slot{color:transparent}
+/* a brick on its way: above the wall's mass, behind every doorway and every word */
+.fly{position:absolute!important;z-index:-1;pointer-events:none;margin:0;bottom:auto!important;transition:none!important}
+.elev>.fly{transform:none} /* it rests exactly where it lands: a request's own offset must not apply to its copy */
+.fly.stone{color:#fff}.fly.stone span{color:inherit}
+.fly.stone::after{display:none}
+/* every doorway keeps the same rows: name, signatures, a clear course, the opening, and its word on the paper below */
+.door>.door-n{grid-row:1}.door>.sigs{grid-row:2}.door>.way{grid-row:4}.door>.door-s{grid-row:5}
+.door-n{align-self:end;font:600 15px/18px var(--text);color:var(--cream);padding:10px 0 9px;text-wrap:balance}
+
+/* signatures: one brick each, on the lintel. A brick whose verifier is silent drops one course, out of register. */
+.sigs{display:flex;gap:2px;align-items:flex-start}
+.sig{display:flex;align-items:center;justify-content:center;width:min(26px,calc(var(--u,29px) - 3px));height:14px;font:600 10.5px/1 var(--mono);border-radius:1px;flex:none;transition:transform var(--settle) var(--travel),background-color var(--fast) linear,color var(--fast) linear}
+.sig--older{background:var(--cream);color:var(--char)}
+.sig--newer{background:var(--terra);color:#fff}
+.sig--newer+.sig--older{margin-left:6px}
+.sig.is-down{transform:translateY(calc(var(--h) + 3px));background:transparent;color:var(--cream-2);outline:1px dashed var(--cream-3);outline-offset:-1px}
+.sigs--ink{display:inline-flex;vertical-align:-2px;margin-right:8px}
+.sigs--ink .sig--older{background:var(--char);color:var(--cream)}
+
+/* the opening: paper beyond, a stone jamb on the side away from the wall's middle, a darker soffit */
+.way{--j:10px;--so:9px;--fl:7px;position:relative;isolation:isolate;overflow:hidden;background:var(--paper)}
+.way::before,.way::after{content:"";position:absolute;inset:0;pointer-events:none}
+.way::before{background:var(--stone);clip-path:polygon(0 0,var(--j) var(--so),var(--j) calc(100% - var(--fl)),0 100%)}
+.way::after{background:var(--stone-low);clip-path:polygon(0 0,100% 0,100% var(--so),var(--j) var(--so))}
+/* courses in running bond. Every brick is set by itself, in the order wall.js deals out (--o), and taken out the same way */
+.c{position:absolute;z-index:1;left:0;right:0;bottom:calc(var(--i)*var(--h));height:var(--h);display:flex}
+.c:nth-child(even){left:calc(var(--u)/-2)}
+.c b{flex:none;width:var(--u);background:var(--brick-1);border:solid var(--mortar);border-width:1px 0 0 1px;transform:scale(0);transition:transform 180ms var(--ease-out);transition-delay:calc(var(--o,0)*340ms)}
+.c b:nth-child(3n+2),.c:nth-child(4n+3) b:nth-child(3n+1),.c:nth-child(4n) b:nth-child(3n){background:var(--brick-2)}
+.c b:nth-child(3n),.c:nth-child(4n+3) b:nth-child(3n+2),.c:nth-child(4n) b:nth-child(3n+1){background:var(--brick-3)}
+.c:nth-child(4n+3) b:nth-child(3n),.c:nth-child(4n) b:nth-child(3n+2){background:var(--brick-1)}
+.door[data-s="refused"] .c b{transform:none}
+/* they are laid on bare wall: a doorway has light only while it is open. One that was open keeps it until the last brick is in */
+.door[data-s="refused"] .way{background:transparent;transition:background-color 0s 520ms}
+.door[data-s="refused"] .way::before,.door[data-s="refused"] .way::after{visibility:hidden;transition:visibility 0s 520ms}
+.door[data-s="unmeasured"] .way{background:transparent;outline:1.5px dashed var(--cream-3);outline-offset:-1.5px}
+.door[data-s="absent"] .way{background:transparent}
+.door[data-s="unmeasured"] .way::before,.door[data-s="unmeasured"] .way::after,.door[data-s="absent"] .way::before,.door[data-s="absent"] .way::after{display:none}
+.door[data-s="absent"] .door-n,.door[data-s="absent"] .sigs{visibility:hidden}
+.door[data-vacant] .way{background:var(--stone)}
+.door-s{padding:9px 4px 10px 0;font:500 14px/19px var(--text);color:var(--ink-2);position:relative}
+.door-s b{display:block;font-weight:700;color:var(--ink-solid);white-space:nowrap}
+.door-s::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--ink-solid);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--fast) var(--ease-out)}
+.door[data-on] .door-s::before{transform:none}
+.door-b{all:unset;box-sizing:border-box;position:absolute;inset:0;z-index:1;cursor:pointer;pointer-events:auto} /* above the bricks: a doorway bricked up can still be pressed */
+.door:has(.door-b:hover) .door-n{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+.door-b:focus-visible{outline:2px solid var(--cream);outline-offset:1px;box-shadow:0 0 0 5px var(--terra)}
+
+/* the verifier: the wall's one switch */
+.ver{color:var(--cream);align-self:start;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 12px;align-items:center}
+.ver-l{line-height:20px;height:20px;display:flex}
+.ver .track{grid-column:1/-1;grid-row:2;border-top-color:var(--cream);max-width:300px}
+.ver .track>.stop::before{background:var(--cream);left:0}
+.ver .stop{color:var(--cream-3);min-height:40px}
+.ver .stop:hover,.ver .stop[aria-pressed="true"]{color:var(--cream)}
+.ver .stop:focus-visible{outline-color:var(--cream)}
+.ver[data-now="silent"] .track{border-top-style:dashed}
+.ver-x{grid-column:2;grid-row:1;font:500 14px/19px var(--text);color:var(--cream-2)}
+.ver[data-fixed] .track{display:none}
+
+/* the rail: twenty-four days, one brick each. The gate stands under the days the vault sets for a takeover. */
+.rail{position:relative;width:calc(24*var(--u))}
+.rail-t{position:absolute;left:0;right:0;bottom:22px;height:var(--h);background:repeating-linear-gradient(90deg,var(--cream-hair) 0 1px,transparent 1px var(--u));border:solid var(--cream-hair);border-width:1px 1px 1px 0}
+.rail-e{position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--mortar) 0 1px,var(--stone) 1px var(--u));clip-path:inset(0 calc(100% - var(--day,0)*var(--u)) 0 0);transition:clip-path var(--fast) linear}
+.rail-d{position:absolute;bottom:0;transform:translateX(-50%);font:500 13px/18px var(--mono);color:var(--cream-2);white-space:nowrap}
+.rail-d[data-at="start"]{left:0}
+.rail-d[data-at="open"],.plumb[data-at="open"]{left:calc(var(--open,7)*var(--u))}
+.rail-d[data-at="close"],.plumb[data-at="close"]{left:calc(var(--close,21)*var(--u))}
+.plumb{position:absolute;width:1px;background:var(--cream-hair);bottom:calc(22px + var(--h));height:12px}
+.rail-none{position:absolute;left:0;bottom:calc(22px + var(--h) + 8px);font:500 14px/1.3 var(--text);color:var(--cream-2)}
+.stone{position:absolute;left:0;bottom:calc(22px + var(--h));width:var(--sw);display:flex;flex-direction:column;gap:1px;transform:translateX(calc(var(--day,0)*var(--u) - 50%));transition:transform var(--fast) var(--travel);pointer-events:none}
+.stone span{width:100%;padding:0}
+.stone::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:var(--h);margin-left:-1px;background:var(--terra)}
+.stone-d{position:absolute;left:0;bottom:calc(22px + var(--h) + 4px);font:500 14px/1.3 var(--text);color:var(--cream);white-space:nowrap;transform:translateX(calc(var(--day,0)*var(--u) + var(--sw)/2 + 10px));transition:transform var(--fast) var(--travel);pointer-events:none}
+.rail[data-side="left"] .stone-d{left:auto;right:100%;transform:translateX(calc(var(--day,0)*var(--u) - var(--sw)/2 - 10px))}
+.rail input{all:unset;box-sizing:border-box;position:absolute;left:calc(var(--sw)/-2);width:calc(24*var(--u) + var(--sw));bottom:0;height:calc(22px + var(--h) + 42px);cursor:grab;touch-action:pan-y;-webkit-appearance:none;appearance:none;background:transparent}
+.rail input:active{cursor:grabbing}
+.rail[data-drag] .stone,.rail[data-drag] .stone-d,.rail[data-drag] .rail-e{transition:none}
+.rail[data-ride] .stone,.rail[data-ride] .stone-d,.rail[data-ride] .rail-e{transition-duration:440ms}
+.rail input::-webkit-slider-runnable-track{height:100%;background:transparent}
+.rail input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--sw);height:100%;background:transparent;border:0}
+.rail input::-moz-range-track{height:100%;background:transparent}
+.rail input::-moz-range-thumb{width:var(--sw);height:100%;background:transparent;border:0;border-radius:0}
+.rail input:focus-visible~.stone{outline:2px solid var(--cream);outline-offset:3px}
+.rail:not([data-live]) .stone,.rail:not([data-live]) .stone-d,.rail:not([data-live]) input,.rail[data-live] .rail-none{display:none}
+.rail:not([data-live]) .rail-t,.rail:not([data-live]) .plumb{opacity:.55}
+.rail:not([data-live]) .rail-d{color:var(--cream-3)}
+
+/* outside: one sandstone brick for every spend */
+.ground{display:flex;align-items:center;gap:12px;min-height:30px}
+.ground-b{display:flex;flex-wrap:wrap;gap:2px 0}
+.ground-b:empty{display:none}
+.unit{display:inline-block;width:28px;height:14px;background:var(--stone);border:1px solid var(--stone-low);border-radius:1px;margin-right:2px;vertical-align:-2px}
+.ground-t{font:500 14px/19px var(--text);color:var(--ink-2)}
+
+/* one storey: 44 columns, a day each on the right. The gate stands on columns 28 to 41, from the mark of day 7 to that of day 21. */
+@container wall (min-width:1178px){
+  .elev{grid-template-columns:var(--edge) repeat(44,var(--u)) minmax(0,1fr);grid-template-rows:18px 44px calc(var(--h) + 22px) 14px auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto auto}
+  .mass--1{grid-row:1/10}.mass--2,.mass--3{display:none}
+  .ver{grid-column:2/span 18;grid-row:2/4}
+  .bay{grid-row:1/-1}
+  .bay--holder{grid-column:2/span 9}.bay--guardians{grid-column:13/span 14}.bay--gate{grid-column:22/span 24}
+  .ins{grid-row:5}.door{grid-row:6/11}
+  .bay--holder .ins{grid-column:1/-1}.bay--guardians .ins{grid-column:1/-1}
+  .rail{grid-column:1/-1;grid-row:2/4}
+  .bay--gate .ins{grid-column:8/span 14;padding-left:0}
+  #d-spend{grid-column:1/span 4}#d-cancelRecovery{grid-column:6/span 4}
+  #d-cancelRecoveryByQuorum{grid-column:1/span 4}#d-initiateRecovery{grid-column:6/span 4}#d-initiateVerifierRecovery{grid-column:11/span 4}
+  #d-executeRecovery{grid-column:8/span 14}
+  .ground{grid-column:2/-2;grid-row:11}
+}
+#d-spend .way{--j:14px}#d-cancelRecovery .way{--j:11px}#d-cancelRecoveryByQuorum .way{--j:8px}#d-initiateRecovery .way{--j:5px}#d-initiateVerifierRecovery .way{--j:3px}
+#d-executeRecovery .way{--j:12px;scale:-1 1}
+
+/* two storeys: holder and guardians above, the rail and its gate below */
+@container wall (min-width:712px) and (max-width:1177.98px){
+  .elev{--n:10;grid-template-columns:var(--edge) repeat(26,var(--u)) minmax(0,1fr);grid-template-rows:auto auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto auto 60px calc(var(--h) + 22px) 14px auto auto 14px calc(var(--h) + 6px) calc(var(--n)*var(--h)) auto}
+  @supports (width:round(down,1px,1px)){.elev{--u:min(32px,round(down,calc(var(--w)/26),1px))}}
+  .mass--1{grid-row:1/7}.mass--2{grid-row:9/17}.mass--3{display:none}
+  .ver{grid-column:2/-2;grid-row:1;padding:18px 0 16px}
+  .bay--holder{grid-column:2/span 9;grid-row:2/8}.bay--guardians{grid-column:13/span 14;grid-row:2/8}.bay--gate{grid-column:2/span 26;grid-row:9/18}
+  .bay--holder .ins,.bay--guardians .ins{grid-column:1/-1;grid-row:1}
+  .bay--holder .door,.bay--guardians .door{grid-row:2/7}
+  #d-spend{grid-column:1/span 4}#d-cancelRecovery{grid-column:6/span 4}
+  #d-cancelRecoveryByQuorum{grid-column:1/span 4}#d-initiateRecovery{grid-column:6/span 4}#d-initiateVerifierRecovery{grid-column:11/span 4}
+  .ground{grid-column:2/-2;grid-row:8;padding-bottom:14px}
+  .rail{grid-column:2/span 24;grid-row:1/3}
+  .bay--gate .ins{grid-column:9/span 14;grid-row:4}
+  #d-executeRecovery{grid-column:9/span 14;grid-row:5/10}
+}
+
+/* three storeys on a phone: holder, guardians, gate; each stands on its own strip of paper */
+@container wall (max-width:711.98px){
+  .elev{--n:6;--u:10px;--h:14px;--g:12px;grid-template-columns:calc(var(--edge) - var(--g)) repeat(3,minmax(0,1fr)) calc(var(--edge) - var(--g));column-gap:var(--g);grid-template-rows:auto auto 14px 20px calc(var(--n)*var(--h)) auto auto auto auto 14px 20px calc(var(--n)*var(--h)) auto 58px calc(var(--h) + 22px) auto 14px 20px calc(var(--n)*var(--h)) auto}
+  @supports (width:round(down,1px,1px)){.elev{--u:round(down,calc((var(--w) - var(--sw))/24),1px)}}
+  .c{--u:28px}
+  .c:nth-child(n+7){display:none}
+  .mass--1{grid-row:1/6}.mass--2{grid-row:8/13}.mass--3{grid-row:14/20}
+  .ver{grid-column:2/-2;grid-row:1;padding:14px 0 12px}
+  .ver .track{max-width:none}
+  .bay{grid-column:2/-2}
+  .bay--holder{grid-row:2/7}.bay--guardians{grid-row:8/14}.bay--gate{grid-row:14/21}
+  .ins-t{font-size:16px}
+  .door-n{font-size:14px;padding:0 0 8px}
+  .door-s{font-size:13px;line-height:17px;padding-bottom:12px}
+  .bay--holder .ins{grid-column:1;grid-row:1/5;flex-direction:column;align-items:flex-start;align-self:end;gap:8px;padding-bottom:12px}
+  .bay--holder .door{grid-row:1/6}
+  #d-spend{grid-column:2}#d-cancelRecovery{grid-column:3}
+  .ground{grid-column:2/-2;grid-row:7;padding-bottom:14px;min-height:28px}
+  .bay--guardians .ins{grid-column:1/-1;grid-row:1;padding:14px 0 10px}
+  .bay--guardians .door{grid-row:2/7}
+  #d-cancelRecoveryByQuorum{grid-column:1}#d-initiateRecovery{grid-column:2}#d-initiateVerifierRecovery{grid-column:3}
+  .sig{width:23px;font-size:10px}.sig--newer+.sig--older{margin-left:4px}.sigs{gap:1px}
+  .rail{grid-column:1/-1;grid-row:1/3;margin-left:calc(var(--sw)/2)}
+  .bay--gate .ins{grid-column:1;grid-row:3;align-self:end;flex-direction:column;align-items:flex-start;gap:8px;padding-bottom:9px;margin-top:14px;z-index:1}
+  #d-executeRecovery{grid-column:1/-1;grid-row:3/8;margin-left:calc(var(--sw)/2 + var(--open,7)*var(--u));width:calc(14*var(--u));margin-top:14px}
+}
+
+/* ---------- what happened, and the doorway chosen ---------- */
+.strip{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:8px clamp(28px,5vw,80px);margin-top:14px;padding-bottom:clamp(36px,5vw,64px)}
+.told{border-top:1px solid var(--rule);padding-top:14px}
+.told-t{max-width:62ch}
+.told-e,.pick-e{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-top:4px}
+#told-k{display:flex;flex-wrap:wrap;gap:0 14px}
+.sig-key{display:flex;flex-wrap:wrap;gap:2px 28px;margin-top:12px;font:400 14px/1.6 var(--text);color:var(--ink-2)}
+.sig-key li{display:flex;align-items:baseline}
+.sig-key .sigs{flex:none}
+.pick{border-top:4px solid var(--ink-solid);padding-top:11px}
+.pick-h{font:600 18px/1.3 var(--display);letter-spacing:0}
+.pick p{max-width:62ch}
+.pick-e{margin-top:10px}
+.pick .btn[hidden]{display:none}
+
+/* ---------- below the wall ---------- */
+.sec{border-top:1px solid var(--rule);padding:clamp(36px,5vw,72px) 0}
+.sec h2+p,.sec h2+.narrow{margin-top:14px}
+.sec p+p{margin-top:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px clamp(32px,6vw,96px);align-items:start}
+.sec .sub-h{margin-top:34px;margin-bottom:8px}
+.two .sub-h:first-child{margin-top:0}
+.two--limits,.studies+.note+.two{margin-top:44px}
+.studies+.note,.kinds+.note{margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+caption{text-align:left;font:500 14px/1.4 var(--text);color:var(--ink-2);padding-bottom:10px}
+th,td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-top:1px solid var(--hair);font-weight:400}
+thead th{border-top:0;font:600 13px/1.35 var(--text);color:var(--ink-2);padding-top:0;vertical-align:bottom}
+tbody th{font-weight:600;color:var(--ink-solid)}
+.bal .num{text-align:right;padding-right:28px}
+.bal thead .num{font-family:var(--text)}
+.bal .hot th,.bal .hot td{border-top-color:var(--ink-solid);border-bottom:1px solid var(--ink-solid)}
+.who{display:block;font:400 14px/1.45 var(--text);color:var(--ink-2)}
+.needs{margin-top:22px}
+.needs .lk{padding:0}
+.needs .sigs{display:flex;margin:5px 0 7px}
+.tried{min-width:1080px;font-size:14px;margin-top:10px}
+.tried tbody th{font-weight:500;color:var(--ink);line-height:1.3;padding-top:0;padding-bottom:0;vertical-align:middle}
+.tried thead th{white-space:nowrap}
+.tried thead th:nth-child(n+5){white-space:normal;max-width:126px}
+.sit-n,.nar{display:none}
+.when{display:block}
+.when::first-letter{text-transform:uppercase}
+.g{padding:0 12px 0 0;vertical-align:middle;white-space:nowrap}
+.g-b{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;min-height:40px;cursor:pointer;width:100%}
+.g-b:hover .g-t{text-decoration:underline;text-underline-offset:4px}
+.g-b:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+.gl{flex:none;display:inline-block;width:14px;height:20px;border:2px solid var(--char);border-bottom-width:0;background:var(--paper)}
+.g--refused .gl{background:repeating-linear-gradient(var(--char) 0 1px,var(--brick-1) 1px 5px)}
+.g--unmeasured{color:var(--ink-2)}
+.g--unmeasured .gl{border:1px dashed var(--ink-2);vertical-align:-5px;margin-right:9px}
+.cases{margin-top:20px}
+.cases li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr) max-content;gap:2px clamp(24px,4vw,56px);align-items:baseline;border-top:1px solid var(--hair);padding:12px 0}
+.cases li:first-child{border-top-color:var(--rule)}
+.cases .sub-h,.cases p+p{margin:0}
+.cases p{max-width:66ch}
+.note+.lim{margin-top:12px}
+.lim li{padding:10px 0;border-top:1px solid var(--hair)}
+.lim li:first-child{border-top:0;padding-top:2px}
+q{quotes:"\201C" "\201D"}
+code{font-family:var(--mono);font-size:.92em}
+.cite{font:600 13px/1.4 var(--text);color:var(--terra-ink);text-underline-offset:3px}
+.lim .cite,.note .cite,.ev-q .cite,.narrow .cite:not(.hash),#money .cite{white-space:nowrap}
+.hash,.hash.cite{font:400 13px/1.5 var(--mono);overflow-wrap:anywhere}
+.pins{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 16px;font-size:13px;line-height:1.5}
+.pins dt{color:var(--ink-2)}
+.kinds{margin-top:12px}
+.kinds dt{margin-top:14px}
+.kinds dd{font-size:15px;line-height:1.5;margin-top:3px}
+.here{display:block;color:var(--ink-2);font-size:14px}
+.digest{font:400 13px/1.6 var(--mono);overflow-wrap:anywhere;margin:10px 0}
+.digest .no{color:var(--terra-ink);text-decoration:underline}
+.more{border-top:1px solid var(--rule);margin-top:26px}
+.more+.more{margin-top:0}
+.more summary{cursor:pointer;font:600 16px/1.3 var(--text);color:var(--ink-solid);padding:14px 0}
+.ledger-t{font-size:14px;min-width:720px}
+.ledger-t .src{font:400 12.5px/1.5 var(--mono);overflow-wrap:anywhere;width:34%}
+.foot{border-top:1px solid var(--rule);padding:22px 0 34px;font-size:14px;color:var(--ink-2)}
+
+/* ---------- the evidence ---------- */
+dialog{padding:0;border:0;background:var(--paper);color:var(--ink);width:min(760px,calc(100vw - 24px));max-height:min(84vh,900px);border-top:10px solid var(--char);overflow:auto;scroll-padding-bottom:90px}
+dialog::backdrop{background:rgba(43,43,46,.62)}
+.ev-in{--side:clamp(16px,4vw,34px);padding:22px var(--side) 0}
+.ev-in h2{font-size:22px}
+.ev-in h2:focus{outline:none}
+.ev-in form{position:sticky;bottom:0;margin:20px calc(-1*var(--side)) 0;padding:12px var(--side) 16px;background:var(--paper);border-top:1px solid var(--rule)}
+.ev-lead{margin-top:8px}
+.ev-go{margin-top:14px}
+.ev-l{margin-top:16px}
+.ev-l li{border-top:1px solid var(--hair);padding:12px 0}
+.ev-w{color:var(--ink)}
+.ev-m{font-size:14px;line-height:1.5;color:var(--ink-2);margin-top:4px}
+.ev-r{font-weight:700;color:var(--ink-solid)}
+.ev-q{margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
+.ev-q p+p{margin-top:12px}
+
+@media (min-width:1200px){
+  .moments{grid-template-columns:auto minmax(0,1fr)}
+  .moments .track{display:flex}
+  .moments .track>li{flex:1 1 auto}
+}
+@media (max-width:1199.98px){.top-nav{gap:16px}.chap-x{display:none}}
+@media (max-width:860px){
+  .moments{gap:0 20px}
+  .strip,.two{grid-template-columns:minmax(0,1fr)}
+  .strip{gap:26px}
+  .pick{order:-1}
+  .cases li{grid-template-columns:minmax(0,1fr);padding:16px 0}
+  .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .stack,.stack tbody,.stack tr,.stack td,.stack tbody th{display:block}
+  .stack tr{border-top:1px solid var(--rule);padding:14px 0}
+  .stack td,.stack tbody th{border:0;padding:3px 0}
+  .tried{min-width:0;width:max-content}
+  .tried th:nth-child(-n+4):not(:first-child),.sit-w{display:none}
+  .nar,.when{display:inline}
+  .sit-n{display:block;width:142px;white-space:normal;font-size:13px;line-height:18px}
+  .sit-n b{font-weight:700}
+  .tried th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);padding-right:12px}
+  .tried tbody th:first-child{padding-top:9px;padding-bottom:9px}
+  #tried .scroll{scroll-padding-inline:160px 40px} /* what gets the focus stops beside the fixed column, not under it */
+}
+@media (max-width:760px){
+  .stop-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .moment-n{display:block;grid-column:1/-1;font:600 15px/1.3 var(--text);color:var(--ink-solid);margin-top:2px}
+  .chap .stop{min-height:44px;padding:14px 0 6px}
+  .chap .stop-n{margin:0;font-size:14px}
+  .chap:first-child .chap-l{white-space:nowrap}
+  .now{margin-top:6px;border-bottom:1px solid var(--rule)}
+  .now-in{display:block;min-height:0;padding-top:10px;padding-bottom:10px}
+  .answer{font-size:20px;min-height:2.44em}
+  .deck{margin-top:10px}
+  .deck .btn{padding:8px 14px;font-size:15px}
+  #next{flex:1}
+  .elev-c{margin-top:0}
+  .top-nav a{padding-top:12px;padding-bottom:12px}
+  .pins{grid-template-columns:minmax(0,1fr);gap:0}
+  .pins dt{margin-top:8px}
+}
+/* The answer stays in view above the wall, at most 197px high in every sentence a reader can reach. What gets the focus stops below it; a link to a section does not need the room. */
+@media (max-width:760px) and (min-height:420px){
+  .now{position:sticky;top:0;z-index:5}
+  html{scroll-padding-top:200px}
+  .stage,.sec{scroll-margin-top:-184px}
+}
+.still *,.still *::before{transition:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (forced-colors:active){
+  .mass{border:1px solid CanvasText}
+  .way{border:2px solid CanvasText}
+  .door[data-s="unmeasured"] .way{border-style:dashed}
+  .c b{background:CanvasText;border-color:Canvas}
+  .stone span,.keyb,.sig,.track-b{border:1px solid CanvasText}
+  .door-s::before{background:CanvasText}
+}
