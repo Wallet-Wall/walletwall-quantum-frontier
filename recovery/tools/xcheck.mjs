@@ -7,8 +7,9 @@
 // In every context: all beats against the data the page carries (answer, doorways, words, verifier, request, spends), the
 // cancellations that are left, in every scene, after the reader's own acts, and in sight at the last doorway and beside the
 // words of the chosen one, that those words stand close under the storey of that doorway and are read in that order, that
-// nothing the reader touches moves because of them, that the doorway is in sight after a jump from the tables or from the
-// later study's list, page overflow, labels that touch or are cut off, a dashed outline around every doorway that was not
+// nothing the reader touches moves because of them, that the page moves by itself only where the story goes on out of sight
+// and gives way to the reader, quick presses, that the doorway is in sight after a jump from the tables or from the later
+// study's list, page overflow, labels that touch or are cut off, a dashed outline around every doorway that was not
 // measured and around no other, a request on every whole day and in the last second before days 7 and 21, by keyboard and by
 // hand, and moved back in time, the main button at rest where the lab saw no such call accepted, every filled cell of the
 // tables shown on the wall at its second, the order and visibility of keyboard focus, the dialog's focus, every evidence
@@ -95,6 +96,8 @@ async function look(want) {
   }
   if (apart > 80) out.push(`the words of ${chosen} stand ${apart}px under it`);
   if (leads(words, told) !== (box(words).bottom <= box(told).top + 1)) out.push('the words of the doorway and those of the scene are not read as they stand');
+  const name = box($('pick-h')), way = box($('pick-ev')), level = (r) => (r.top + r.bottom) / 2; // the way to the evidence stands beside the name, not under the words
+  if (way.left < name.right - 1 || Math.abs(level(way) - level(name)) > 4) out.push(`"Show the evidence" stands ${Math.round(way.left - name.right)}px beside the name of ${chosen} and ${Math.round(level(way) - level(name))}px below it`);
   const strip = told.parentElement, pad = getComputedStyle(strip); // alone below the wall, the scene's words have its whole width
   if (strip.children.length === 1 && box(told).width < strip.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 1) out.push('the words of the scene are narrow, with nothing beside them');
   const labels = [];
@@ -323,8 +326,7 @@ function outOfView(parts) {
 }
 
 // What the reader has under their hand stays where it is on the screen, though on a phone the words stand above it, and grow,
-// shrink or move away: a doorway when it is pressed, the rail while the request moves, and at a step of the story the first
-// doorway under the bar, or the scene's words. (While the bar is not at rest at the top, the page stands as it is.)
+// shrink or move away: a doorway when it is pressed, and the rail while the request moves.
 function steady() {
   const $ = (id) => document.getElementById(id), out = []; let n = 0;
   const top = (e) => e.getBoundingClientRect().top, at = (e, block) => e.scrollIntoView({ block, behavior: 'instant' }), go = (m) => document.querySelector(`[data-moment="${m}"]`).click();
@@ -336,15 +338,109 @@ function steady() {
     for (const day of [1, 3, 6.9, 7, 7.5, 12, 20.9, 21, 22, 3, 0]) hold(`the rail, on day ${day} with ${id} chosen,`, $('rail'), () => { $('time').value = String(Math.round(day * 86400)); $('time').dispatchEvent(new Event('input', { bubbles: true })); });
     $('time').dispatchEvent(new Event('change', { bubbles: true }));
   }
-  for (const from of ['#d-spend', '#d-initiateRecovery', '#d-executeRecovery', '.told']) {
-    go('ordinary');
-    for (let i = 2; i <= 19; i++) {
-      at(document.querySelector(from), 'start');
-      const bar = document.querySelector('.now').getBoundingClientRect(), first = bar.top <= 0 && [...document.querySelectorAll('.door,.told')].find((e) => e.getBoundingClientRect().bottom > Math.max(0, bar.bottom));
-      if (first) hold(`${first.id || 'the text of the scene'}, at step ${i} from ${from},`, first, () => $('next').click()); else $('next').click();
+  return { n, out };
+}
+
+// Every step of the story, on by the main button and back again by Back, with the page standing at each of these places before
+// the step. If at least half of the opening where the story goes on is in sight, nothing moves: the first doorway under the bar
+// keeps its place. If less of it is, the page brings it into sight under the bar with the first line of its words, and with the
+// name above it where the window has room for all three. A reader at the scene's text stays there, in a window lower than 420
+// pixels nothing moves, and the button keeps the focus. All of it is measured in the same breath as the press, so it is for a
+// reader who asks for no motion.
+function steps(places) {
+  const $ = (id) => document.getElementById(id), out = [], tally = { held: 0, text: 0, moved: 0 }, bar = document.querySelector('.now'), told = document.querySelector('.told');
+  const box = (e) => e.getBoundingClientRect(), edge = () => Math.max(0, box(bar).bottom), stays = getComputedStyle(bar).position === 'sticky', pct = (x) => `${Math.round(100 * x)}%`;
+  const share = (e, by = 0) => { const r = box(e); return Math.max(0, Math.min(r.bottom - by, innerHeight) - Math.max(r.top - by, edge())) / r.height; };
+  const last = JSON.parse($('recovery-data').textContent).moments.flatMap((m) => m.beats).length - 1;
+  for (const place of places) {
+    document.querySelector('[data-moment]').click();
+    for (let i = 0; i < 2 * last; i++) {
+      const button = $(i < last ? 'next' : 'back'), bad = (what) => out.push(`${button.id} to scene ${i < last ? i + 2 : 2 * last - i} from ${place}: ${what}`);
+      if (place === 'top') scrollTo({ top: 0, behavior: 'instant' }); else document.querySelector(place).scrollIntoView({ block: 'start', behavior: 'instant' });
+      const first = box(bar).top < 1 ? [...document.querySelectorAll('.door,.told')].find((e) => box(e).bottom > edge()) : null, text = first === told && share(told) >= 0.5, at = () => (first ? box(first).top : -scrollY), was = at();
+      button.focus({ preventScroll: true }); button.click();
+      const by = at() - was, door = document.querySelector('.door[data-on]'), way = door.querySelector('.way'), line = box($('pick-is')), free = innerHeight - edge() - 24;
+      if (document.activeElement !== button) bad(`the focus goes to ${document.activeElement.id || document.activeElement.tagName}`);
+      if (Math.abs(by) <= 1) { tally[text ? 'text' : 'held']++; if (stays && !text && share(way) < 0.5) bad(`${pct(share(way))} of ${door.id} is in sight`); continue; }
+      tally.moved++;
+      if (text || !stays) bad(`the page moves by ${Math.round(-by)}px, though ${text ? 'the reader is at the scene\'s text' : 'the window is low'}`);
+      else if (share(way, by) >= 0.5) bad(`the page moves by ${Math.round(-by)}px, though ${pct(share(way, by))} of ${door.id} was in sight`);
+      if (Math.abs(box(bar).top) > 1) bad(`the answer ends ${Math.round(box(bar).top)}px from the top`);
+      if (share(way) < 0.99) bad(`${pct(share(way))} of ${door.id} is in sight after the move`);
+      if (line.bottom - box(way).top <= free && !(line.top >= edge() - 1 && line.bottom <= innerHeight + 1)) bad(`the first line of the words of ${door.id} is out of sight after the move`);
+      if (line.bottom - box(door).top <= free && share(door) < 0.99) bad(`the name above ${door.id} is out of sight after the move`);
     }
   }
-  return { n, out };
+  return { out, ...tally };
+}
+
+// Scene 14, whose next step stays at the same doorway, with the page where that step will find this share of its opening in sight,
+// at the lower or the upper edge of the view. (Lines above the gate can wrap otherwise in the next scene, so it is not where it is
+// now.) Returns the middle of the main button and what keeps its place, or null where the page is too short for that.
+function atGate([share, side]) {
+  const $ = (id) => document.getElementById(id), box = (e) => e.getBoundingClientRect(), way = $('d-executeRecovery').querySelector('.way'), bar = document.querySelector('.now'), doors = [...document.querySelectorAll('.door')];
+  document.querySelector('[data-moment="maturity"]').click();
+  const { height } = box(way), below = new Map(doors.map((d) => [d, box(way).top - box(d).top])), top = box(way).top + scrollY, want = side === 'lower' ? innerHeight - share * height : box(bar).height - (1 - share) * height;
+  document.querySelector('[data-moment="returns"]').click(); $('next').click();
+  const held = () => (box(bar).top < 1 ? doors.find((d) => box(d).bottom > box(bar).bottom) : null), by = () => (held() ? box(held()).top + below.get(held()) : top - scrollY) - want;
+  for (let i = 0; i < 5; i++) scrollBy({ top: by(), behavior: 'instant' }); // the bar comes to its place on the way, and another doorway may be the first
+  const r = box($('next'));
+  return Math.abs(by()) < 1.5 && r.top >= 0 && r.bottom <= innerHeight ? { x: r.left + r.width / 2, y: r.top + r.height / 2, held: held()?.id || '' } : null;
+}
+// Scene 4, before a step to a doorway in another storey, with the bar in the middle of the window. Returns the middle of a button.
+function barLow(id) {
+  const $ = (id) => document.getElementById(id), bar = document.querySelector('.now');
+  document.querySelector('[data-moment="lost"]').click(); $('next').click();
+  scrollTo({ top: 0, behavior: 'instant' }); scrollTo({ top: bar.getBoundingClientRect().top - innerHeight * 0.4, behavior: 'instant' });
+  const r = $(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+// From here on: where the page stands in every frame, and at every event by which a reader acts, with what it hit and what has the focus.
+function record() {
+  window.log = [];
+  const note = (what, on = '') => window.log.push([what, performance.now(), scrollY, on, document.activeElement.id]), hit = ({ target }) => { const on = target.closest?.('button,input,a'); return target.className === 'stand-in' ? 'stand-in' : on ? on.id || on.closest('.door')?.id || on.textContent.trim() : 'nothing'; };
+  for (const type of ['pointerdown', 'pointercancel', 'click', 'wheel', 'keydown', 'resize']) addEventListener(type, (e) => note(type, type === 'click' ? hit(e) : ''), { capture: true, passive: true });
+  const frame = () => { note('frame'); requestAnimationFrame(frame); }; frame();
+}
+// The button of an act in the words, pressed in every scene and from every doorway that offers one, once in the middle of the window
+// and once at its lower edge, near one end of the button and near the other; and a second press at the same spot at once. It is a
+// second act where the button still offers the same one, wherever it is now. Anywhere else it may not choose, use or open anything,
+// not even a next act that has come to rest under the finger: nobody has read that yet.
+function twice(scenes) {
+  const $ = (id) => document.getElementById(id), out = [], tally = { once: 0, again: 0 };
+  const state = () => [$('answer').textContent, document.querySelector('.door[data-on]').id, document.querySelectorAll('#ground-b .unit').length, $('time').value, $('ev').open].join(' | ');
+  for (const s of scenes) for (const door of document.querySelectorAll('.door')) for (const [block, share] of [['center', 0.1], ['nearest', 0.9]]) {
+    document.querySelector(`[data-moment="${s.moment}"]`).click(); for (let i = 0; i < s.step; i++) $('next').click();
+    if (!door.hasAttribute('data-on')) door.querySelector('.door-b').click();
+    const button = $('do'), label = button.textContent; if (button.hidden) continue;
+    door.scrollIntoView({ block: 'start', behavior: 'instant' }); button.scrollIntoView({ block, behavior: 'instant' });
+    const r = button.getBoundingClientRect(), clientX = r.left + share * r.width, clientY = r.top + r.height / 2, act = `${s.id}, "${label}"`;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX, clientY }));
+    const was = state(), same = !button.hidden && button.textContent === label;
+    document.elementFromPoint(clientX, clientY)?.closest('button,a,input,summary,.stand-in')?.click();
+    tally[same ? 'again' : 'once']++;
+    if ((state() !== was) !== same) out.push(`${act}: a second press at the same spot ${same ? 'does nothing' : `goes on to ${state()}`}`);
+    if ($('ev').open) $('ev').close();
+  }
+  return { out, ...tally };
+}
+
+// What the reader sees of the doorway where the story stands: the share of its opening, how far the bar is from the top, and what
+// a step should have brought into sight with the opening and has not, where the window has room for it: the first line of the
+// words, and the name above the doorway.
+function onShow() {
+  const box = (e) => e.getBoundingClientRect(), door = document.querySelector('.door[data-on]'), way = box(door.querySelector('.way')), bar = box(document.querySelector('.now')), edge = Math.max(0, bar.bottom);
+  const share = (r) => Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, edge)) / r.height, line = box(document.getElementById('pick-is')), free = innerHeight - edge - 24;
+  const cut = [line.bottom - way.top <= free && !(line.top >= edge - 1 && line.bottom <= innerHeight + 1) && 'the first line of the words', line.bottom - box(door).top <= free && share(box(door)) < 0.99 && 'the name'].filter(Boolean).join(' and ');
+  return { share: share(way), bar: Math.round(bar.top), y: scrollY, cut };
+}
+
+// The act of the scene that is on show, used once, and a spot that belongs both to its button and to the button of the next act
+// where that has come to rest, if there is one. units: what is outside the vault after the act.
+function sharedSpot() {
+  const b = document.getElementById('do'); b.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const a = b.getBoundingClientRect(), act = b.textContent; b.click();
+  const n = b.getBoundingClientRect(), x = [Math.max(a.left, n.left), Math.min(a.right, n.right)], y = [Math.max(a.top, n.top), Math.min(a.bottom, n.bottom)];
+  return !b.hidden && b.textContent !== act && x[1] - x[0] > 12 && y[1] - y[0] > 8 ? { x: (x[0] + x[1]) / 2, y: (y[0] + y[1]) / 2, units: document.querySelectorAll('#ground-b .unit').length } : null;
 }
 
 // Every filled cell of the tables, shown on the wall: the same act there, at the same second, drawn as the cell says, with an
@@ -481,6 +577,188 @@ async function checkBare(c, browser) {
 }
 
 // ---------------------------------------------------------------- one context
+// The page moves by itself only at a step of the story whose doorway is out of sight, and after an act from the words. Here: the
+// steps, at rest and in windows of several sizes; quick presses; and a reader who does something else while the page glides.
+async function itself({ c, ctx, page, fail, is, press, text, focusIs, rest, outOf, within }) {
+  const motion = (reducedMotion) => page.emulateMedia({ reducedMotion }), own = () => motion(c.reduce ? 'reduce' : 'no-preference');
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms)), at = () => page.evaluate(() => scrollY), step = () => page.evaluate(() => document.getElementById('next').click());
+  const place = (id) => page.evaluate((id) => (id ? document.getElementById(id).getBoundingClientRect().top : -scrollY), id); // of what is to stay, on the screen
+  const size = async (width, height) => { await page.setViewportSize({ width, height }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+  const set = async (where, how) => { await motion('reduce'); const spot = await page.evaluate(where, how); await own(); return spot; }; // the page put somewhere, at once
+  const scene = async () => { const answer = await text('#answer'), act = await page.evaluate(() => document.querySelector('.door[data-on]').dataset.act); return beats.findIndex((b) => b.answer === answer && b.focus === act) + 1; };
+
+  // Every step, at once, for a reader who asks for no motion. One context of each engine reads other windows too: upright phones,
+  // tablets, a laptop, the same laptop at a browser zoom of 150 percent, a screen at 200 percent, and a phone held sideways.
+  const more = /^(chromium-1440-reduced|firefox-1440-reduced|webkit-1440)$/.test(c.name) ? [[320, 568], [360, 640], [390, 664], [768, 1024], [1024, 768], [1280, 720], [853, 480], [640, 512], [844, 390]] : [];
+  await motion('reduce');
+  for (const [width, height] of [[c.width, c.tall], ...more]) {
+    await size(width, height);
+    const here = `in a window of ${width} x ${height}`, s = await page.evaluate(steps, ['top', '#d-spend', '#d-initiateRecovery', '#d-executeRecovery', '#pick', '.told']);
+    for (const p of s.out.slice(0, 5)) fail(`${here}, ${p}`);
+    if (s.out.length > 5) fail(`${here}, and ${s.out.length - 5} more`);
+    if (height < 420) is(`${here}, steps that move the page`, s.moved, 0);
+    else is(`${here}, steps that move the page, that do not, and at the scene's text`, [width >= 1178 || s.moved > 20, s.held > 20, s.text > 20].join(), 'true,true,true');
+    // where it starts to move: with a little less than half of the opening in sight, and not with a little more
+    for (const side of ['lower', 'upper']) for (const [share, moves] of [[0.42, true], [0.58, false]]) {
+      const spot = await page.evaluate(atGate, [share, side]); if (!spot) continue;
+      const was = await place(spot.held); await step();
+      is(`${here}, with ${share} of the opening in sight at the ${side} edge, the page moves`, Math.abs(await place(spot.held) - was) > 1, moves);
+    }
+  }
+  await size(c.width, c.tall);
+
+  // Back rests at the first scene, keeps the focus there and goes no further.
+  await press('[data-moment="ordinary"]'); await press('#next'); await page.focus('#back');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  is('Back at the first scene', [await scene(), await focusIs('#back'), await page.getAttribute('#back', 'aria-disabled')].join(), '1,true,true');
+  await page.keyboard.press('Tab'); is('and on from there', await focusIs('#next'), true);
+
+  // Quick presses at one spot, with real input: each means the button that the first one hit, also when that has moved away from
+  // under the finger. A press anywhere else, a key and the wheel work at once.
+  await page.evaluate(record); await own();
+  const tap = ({ x, y }) => (c.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)), clear = () => page.evaluate(() => { window.log.length = 0; });
+  const clicks = () => page.evaluate(() => window.log.filter(([what]) => what === 'click').map(([, t, , on, focus]) => ({ t, on, focus })));
+  for (const [id, gaps, to] of [['next', [110], 6], ['next', [60, 60, 60], 8], ['back', [110], 2]]) {
+    const spot = await set(barLow, id), what = `${gaps.length + 1} quick presses on ${id}`;
+    await clear(); await tap(spot);
+    for (const gap of gaps) { await pause(gap); await tap(spot); }
+    await rest();
+    const hit = await clicks();
+    is(what, [await scene(), ...hit.map((k) => k.on).filter((on) => on !== id && on !== 'stand-in')].join(), String(to));
+    is(`the focus after ${what}`, await page.evaluate(() => document.activeElement.id), hit[0].focus);
+    const { share } = await page.evaluate(onShow);
+    if (c.tall >= 420 && share < 0.5) fail(`after ${what} ${Math.round(100 * share)}% of the doorway is in sight`);
+  }
+  // "Put it back" is wider than "Back", so its right end belongs to the main button after the first press
+  const ends = [];
+  for (const share of [0.15, 0.85]) {
+    await press('[data-moment="guardians"]'); await page.focus('#time'); await page.keyboard.press('ArrowRight'); await rest();
+    const spot = await page.evaluate((share) => { document.getElementById('back').scrollIntoView({ block: 'nearest', behavior: 'instant' }); const r = document.getElementById('back').getBoundingClientRect(); return { x: r.left + share * r.width, y: r.top + r.height / 2 }; }, share);
+    await tap(spot); await pause(110); await tap(spot); await rest(); ends.push(await scene());
+  }
+  is('two quick presses at the left and at the right end of "Put it back"', ends.join(), '8,8');
+
+  // Two quick presses on an act in the words: the holder spends twice, and an act that is done is not followed by the next one,
+  // also while the page glides after it. A browser can be slow to hand on a press, so each case is judged by how far apart the page
+  // got the two, and tried again if that was not what the case is about. (Playwright's WebKit takes some 150 ms to hand on a click.)
+  const show = async (n) => { const { moment } = beats[n - 1]; await press(`[data-moment="${moment}"]`); for (let i = beats.findIndex((b) => b.moment === moment) + 1; i < n; i++) await step(); };
+  if (c.width < 700) await size(c.width, 664); // a phone where the page has to move
+  const units = () => page.evaluate(() => document.querySelectorAll('#ground-b .unit').length), twoPresses = async (from, gap) => {
+    await motion('reduce'); await show(from); const spot = await set(() => { const b = document.getElementById('do'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    return apart(spot, gap);
+  }, apart = async (spot, gap) => { await clear(); await tap(spot); await pause(gap); await tap(spot); await pause(500); await rest(); const [a, b] = await clicks(); return b ? b.t - a.t : Infinity; };
+  const tried = async (what, pair, fits, judge) => { for (let i = 0; i < 5; i++) if (fits(await pair())) return judge(); fail(`${what}: the two presses never came as far apart as that`); };
+  await twoPresses(1, 110); is('units spent by two quick presses', await units(), 2);
+  for (const from of [5, 8]) { const what = `two quick presses on the act of scene ${from}`; await tried(what, () => twoPresses(from, 20), (ms) => ms < 250, async () => is(what, [await scene(), (await clicks()).map((k) => k.on)].join(), `${from + 1},do,stand-in`)); }
+  // On a laptop the button of the next act can come to rest partly under the finger. A second press at once is not that act, and
+  // one that comes half a second later is.
+  if (!within) for (const [gap, fits, spent, when] of [[20, (ms) => ms < 250, 0, 'at once'], [400, (ms) => ms > 330 && ms < 660, 1, 'about half a second later']]) {
+    let spot = null, from = 0; const what = `units spent by a press on the next act that has come under the finger, ${when}`;
+    await tried(what, async () => {
+      await motion('reduce');
+      for (from of [15, 5, 14]) { await show(from); if ((spot = await page.evaluate(sharedSpot))) break; }
+      if (!spot) { fail('no scene whose next act comes to rest under the finger'); return -1; }
+      await show(from); await page.evaluate(() => document.getElementById('do').scrollIntoView({ block: 'center', behavior: 'instant' })); await own();
+      return apart(spot, gap);
+    }, (ms) => ms < 0 || fits(ms), async () => spot && is(what, await units() - spot.units, spent));
+  }
+  // The keyboard never meets what stands in for a button: a step and an act by Enter leave none on the page.
+  const spots = () => page.evaluate(() => document.querySelectorAll('.stand-in').length), byKey = [];
+  await set(barLow, 'next'); await page.focus('#next'); await page.keyboard.press('Enter'); byKey.push(await scene(), await spots());
+  await show(1); await page.focus('#do'); await page.keyboard.press('Enter'); byKey.push(await units(), await spots());
+  is('the scene and the guarded spots after a step by keyboard, the units and the spots after an act', byKey.join(), '5,0,1,0');
+  await motion('reduce'); const { out, once, again } = await page.evaluate(twice, beats.map((b, i) => ({ id: b.id, moment: b.moment, step: i - beats.findIndex((x) => x.moment === b.moment) })));
+  for (const p of out.slice(0, 5)) fail(p);
+  if (out.length > 5) fail(`and ${out.length - 5} more acts pressed twice`);
+  is('acts followed by another or by none, and by the same', [once > 30, again > 10].join(), 'true,true');
+  await own(); await size(c.width, c.tall);
+  await pause(750); is('what stood in for a button is gone', await page.evaluate(() => document.querySelectorAll('.stand-in').length), 0);
+
+  await motion('reduce'); // at rest at once, so there is no doubt what stands where
+  const soon = async (name, find, right) => { // a press at another place, less than 0.7 seconds after the first
+    for (let i = 0; i < 5; i++) {
+      const spot = await page.evaluate(barLow, 'next'); await clear(); await tap(spot);
+      const other = await page.evaluate(find, spot);
+      if (!other) return fail(`${name}: nothing there to press`);
+      await tap(other); const [a, b] = await clicks();
+      if (b.t - a.t < 600) return is(`${name} right after the first press`, await right(other), true);
+    }
+    fail(`${name}: never within 0.7 seconds`);
+  };
+  await soon('a press on Back', () => { const r = document.getElementById('back').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, async () => await scene() === 4);
+  if (c.tall >= 420) await soon('a press on the wall or its words', ({ x, y }) => {
+    const top = Math.max(0, document.querySelector('.now').getBoundingClientRect().bottom);
+    for (const b of document.querySelectorAll('.door:not([data-on]) .door-b,#pick-ev')) {
+      const r = b.getBoundingClientRect(), from = Math.max(r.top, top), to = Math.min(r.bottom, innerHeight), at = { x: r.left + r.width / 2, y: (from + to) / 2, id: b.id || b.closest('.door').id };
+      if (to - from > 16 && Math.hypot(at.x - x, at.y - y) > 40 && b.contains(document.elementFromPoint(at.x, at.y))) return at;
+    }
+    return null;
+  }, async ({ id }) => { const got = await page.evaluate((id) => (id === 'pick-ev' ? document.getElementById('ev').open : document.querySelector('.door[data-on]').id === id), id); await page.evaluate(() => document.getElementById('ev').close()); return got; });
+  await tap(await page.evaluate(barLow, 'next')); await page.focus('#next'); await page.keyboard.press('Enter'); is('the scene after a press and Enter', await scene(), 6);
+  if (!(c.engine === 'webkit' && c.touch)) { // Playwright turns no wheel there
+    const spot = await page.evaluate(barLow, 'next'); await tap(spot); const was = await at();
+    await page.mouse.move(spot.x, spot.y); await page.mouse.wheel(0, 90); await rest(); is('the wheel moves the page right after a press, at the same spot', await at() - was > 40, true);
+    await pause(600); // until the browser takes the turn of the wheel for ended
+  }
+  await own();
+  if (c.reduce || c.tall < 420) return;
+
+  // The glide, and that it gives way: whatever the reader does on the way, the page stays where that leaves it.
+  let button = null; // the middle of the main button
+  const side = (await set(atGate, [0.2, 'lower'])) ? 'lower' : 'upper', start = async () => { button = await set(atGate, [0.2, side]); await clear(); await tap(button); };
+  // every place where the page stood since the press, one after another; the first is where the glide starts
+  const stood = () => page.evaluate(() => window.log.slice(window.log.findIndex(([what]) => what === 'click')).filter(([what]) => what === 'frame').map(([, , y]) => y).filter((y, i, all) => !i || y !== all[i - 1]));
+  await start(); await pause(700); await rest();
+  const all = await stood(), goal = await at(), ahead = Math.sign(goal - all[0]);
+  is('the page glides, and only ahead, until the whole doorway is in sight', [Math.abs(goal - all[0]) > 60, all.length > 4, all.every((y, i) => !i || (y - all[i - 1]) * ahead > 0), (await page.evaluate(onShow)).share > 0.99, (await page.evaluate(onShow)).cut].join(), 'true,true,true,true,');
+  // what: the event that comes on the way; act: how; stays: whether the page may come to rest at end, if it stood at y when the event
+  // came. (The wheel can have moved the page before its event comes, so there y is where the frame before found it.)
+  const gives = async (what, act, stays) => {
+    for (let i = 0; i < 6; i++) {
+      await start(); await pause(40 + 30 * i); await act(); await pause(650); await rest();
+      const y = await page.evaluate((what) => { const i = window.log.findLastIndex(([w]) => w === what); return what === 'wheel' ? window.log.slice(0, Math.max(0, i)).findLast(([w]) => w === 'frame')?.[2] : window.log[i]?.[2]; }, what), end = await at(), [from] = await stood();
+      if (y === undefined || Math.abs(y - from) < 2 || Math.abs(goal - y) < 25) continue; // before the page moved, or too late
+      return stays(y, end) || fail(`${what} at ${Math.round(y)}, on the way from ${Math.round(from)} to ${Math.round(goal)}, and the page comes to rest at ${Math.round(end)}`);
+    }
+    fail(`${what}: never while the page was gliding`);
+  };
+  const there = (y, end) => Math.abs(end - y) < 12, beside = { x: 3, y: c.tall - 30 }; // a piece of plain wall
+  if (!(c.engine === 'webkit' && c.touch)) await gives('wheel', () => page.mouse.wheel(0, -120 * ahead), (y, end) => (y - end) * ahead > 40);
+  await gives('keydown', () => page.keyboard.press('Shift'), there); // a key that scrolls nothing by itself
+  await gives('keydown', () => page.keyboard.press('Tab'), (y, end) => there(y, end) || !there(goal, end)); is('what Tab went to, on the way', await outOf('focus'), '');
+  await gives('pointerdown', () => tap(beside), there);
+  // a finger that pulls the page back, from the wall and from the main button itself, where a press alone would be the next step.
+  // It rests before it lifts: while a page still coasts, Chromium takes the next tap for a wish to stop it, and for nothing else.
+  if (c.engine === 'chromium' && c.touch) {
+    const cdp = await ctx.newCDPSession(page), finger = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const pull = async ({ x, y }) => { await finger('touchStart', { x, y }); for (let i = 1; i <= 6; i++) { await pause(16); await finger('touchMove', { x, y: y + 25 * i * ahead }); } await pause(150); await finger('touchEnd'); };
+    for (const from of [() => ({ x: beside.x, y: c.tall / 2 }), () => button]) await gives('pointercancel', () => pull(from()), (y, end) => (y - end) * ahead > 60);
+  }
+  // scrolling that comes with no event of its own, as from the scroll bar: here by a script of the check, a little after the start
+  await start(); const moved = await page.evaluate(async (from) => {
+    let t = 0; for (const now = performance.now(); performance.now() - (t || now) < (t ? 130 : 2000);) { await new Promise((r) => requestAnimationFrame(r)); if (!t && Math.abs(scrollY - from) > 1) t = performance.now(); }
+    scrollTo({ top: from, behavior: 'instant' }); return t > 0;
+  }, all[0]);
+  await pause(650); is('scrolled back by something else on the way, the page stays there', [moved, Math.abs(await at() - all[0]) < 1.5].join(), 'true,true');
+
+  // a phone that is turned on the way: the page still arrives, where the doorway is now and not where it was, and in a low window it stops
+  if (c.width === 390) for (const height of [500, 390]) for (let i = 0; i < 6; i++) {
+    await start(); await pause(40 + 20 * i); await size(844, height); await pause(600); await rest();
+    const early = await page.evaluate(() => { const of = (type) => window.log.find(([what]) => what === type)?.[1]; return of('resize') - of('click') < 350; }), show = await page.evaluate(onShow);
+    await pause(200); const later = await at(); await size(c.width, c.tall);
+    if (!early) { if (i === 5) fail('never turned while the page was gliding'); continue; }
+    is(`turned on the way, to a height of ${height}, the page is at rest`, Math.abs(later - show.y) < 1.5, true);
+    if (height === 500) is('and the doorway is in sight under the answer, with its name and the first line of its words', [show.share > 0.99, show.bar, show.cut].join(), 'true,0,');
+    break;
+  }
+  // zoomed in with two fingers, the reader chooses what they see
+  if (c.engine === 'chromium' && c.touch) {
+    const cdp = await ctx.newCDPSession(page), zoom = async (pageScaleFactor) => { await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor }); is('zoom', await page.evaluate(() => visualViewport.scale), pageScaleFactor); };
+    const { held } = await set(atGate, [0.2, side]); await zoom(2); const was = await place(held); await step(); await pause(600);
+    is('zoomed in with two fingers, the page stays', Math.abs(await place(held) - was) < 1.5, true); await zoom(1);
+  }
+}
+
 async function check(c, browser) {
   const problems = [], fail = (m) => problems.push(m), is = (what, got, want) => { if (got !== want) fail(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
   const ctx = await browser.newContext({ viewport: { width: c.width, height: c.tall }, reducedMotion: c.reduce ? 'reduce' : 'no-preference', forcedColors: c.forced ? 'active' : 'none', hasTouch: Boolean(c.touch), ...(c.touch && c.engine !== 'firefox' ? { isMobile: true } : {}) });
@@ -492,10 +770,14 @@ async function check(c, browser) {
   page.on('console', (m) => { if (!planting && ['error', 'warning'].includes(m.type())) fail(`console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`page error: ${e.message}`));
   const text = (sel) => page.textContent(sel), gate = () => page.getAttribute('#d-executeRecovery', 'data-s'), when = () => page.getAttribute('#time', 'aria-valuetext'), rests = async () => ((await page.isDisabled('#next')) ? 'the button rests' : 'the button goes on');
-  const press = (sel) => (c.touch ? page.tap(sel) : page.click(sel)), focusIs = (sel) => page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
+  // After a press by hand on one of the three buttons that can move away, the spot keeps meaning that button for a moment. The check
+  // looks at the page after that moment, as a reader does: it asks what is at a place, and would be told of the spot instead.
+  const press = async (sel) => { await (c.touch ? page.tap(sel) : page.click(sel)); if (/^#(?:next|back|do)$/.test(sel)) await page.waitForFunction(() => !document.querySelector('.stand-in')); };
+  const focusIs = (sel) => page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
   try {
     await page.goto(HOME);
-    await page.evaluate(() => document.fonts.ready.then(() => true));
+    // The answer can take another line in these letters. The page notices when the browser next renders, before anybody sees it.
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))));
     is('fonts', await page.evaluate(() => ['600 20px Sora', '400 16px Manrope', '400 13px "IBM Plex Mono"'].every((f) => document.fonts.check(f))), true);
 
     // From here to the end every frame is watched. If the page is wider than its window even for one, a phone may zoom out and stay so.
@@ -689,6 +971,11 @@ async function check(c, browser) {
       // a window lower than 420 pixels has room for the doorway and the first line, but not for the button under them as well
       is(`out of sight after the act of ${id}`, await outOf(within && !(usable && c.tall < 420) ? 'door words focus' : 'focus'), '');
     }
+    // the way to the evidence stands above the result: after a move from the panel, both are in sight again
+    await press('[data-moment="lost"]'); await press('#next'); await press('#next'); await page.focus('#pick-ev'); await page.keyboard.press('Enter'); await page.evaluate(() => { [...document.querySelectorAll('#ev .ev-l button')].find((b) => b.textContent === 'Move the request there').click(); }); await rest();
+    is('out of sight after a move from the panel', await outOf(within ? 'door words focus' : 'words focus'), '');
+
+    await itself({ c, ctx, page, fail, is, press, text, focusIs, rest, outOf, within });
 
     // the later study's list, call by call; held against a record that says otherwise, the same call must fail
     const newer = JSON.parse(DATA).later.calls, list = await page.evaluate(laterList, [newer, MADE, CUTOFF, ...jump]);
@@ -729,7 +1016,7 @@ async function check(c, browser) {
     }
     // the words of Cancel follow the storey of its doorway, and only where that is the last one the words of the scene come before them
     const [holder, guardians, last] = ['d-spend d-cancelRecovery', 'd-cancelRecoveryByQuorum d-initiateRecovery d-initiateVerifierRecovery', 'time d-executeRecovery'];
-    is('focus order', order.join(' '), ['verifier verifier', ...(c.width < 712 ? [holder, 'do pick-ev', guardians, last, 'told-ev'] : within ? [holder, guardians, 'do pick-ev', last, 'told-ev'] : [holder, guardians, last, 'told-ev do pick-ev'])].join(' '));
+    is('focus order', order.join(' '), ['verifier verifier', ...(c.width < 712 ? [holder, 'pick-ev do', guardians, last, 'told-ev'] : within ? [holder, guardians, 'pick-ev do', last, 'told-ev'] : [holder, guardians, last, 'told-ev pick-ev do'])].join(' '));
 
     // the evidence: focus goes in, Escape closes it, focus comes back
     await page.focus('#pick-ev'); await page.keyboard.press('Enter');

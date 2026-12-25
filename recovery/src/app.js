@@ -52,9 +52,32 @@ function room() {
   if (style.getPropertyValue('--bar') !== tall) style.setProperty('--bar', tall);
 }
 new ResizeObserver(room).observe(bar);
+// The page moves by itself only to bring what comes next into sight, and the reader comes first: whatever else moves the page
+// ends the glide, and it does not go on after that. In every frame it asks anew how far it still is, so that it arrives though a
+// phone is turned on the way. A reader who asked for no motion is there at once. One who has zoomed in with two fingers chooses
+// what they see, and the page stays.
+const GLIDE = 420, AGAIN = 700; // milliseconds
+let frame = 0, stood = 0;
+function halt() { cancelAnimationFrame(frame); frame = 0; }
+function glide(way) {
+  halt();
+  if (Math.abs(way()) < 1 || (window.visualViewport && visualViewport.scale > 1.01)) return;
+  if (still()) { scrollBy({ top: way(), behavior: 'instant' }); return; }
+  let from = null, left = 1;
+  const run = (t) => {
+    from ??= t;
+    // Not at the very start: WebKit can still be bringing the button into view that has just got the focus. No reader is that quick.
+    if (t - from > 100 && Math.abs(scrollY - stood) > 1) return halt();
+    const rest = Math.max(0, 1 - (t - from) / GLIDE) ** 3;
+    scrollBy({ top: way() * (1 - rest / left), behavior: 'instant' });
+    stood = scrollY; left = rest; frame = rest ? requestAnimationFrame(run) : 0;
+  };
+  frame = requestAnimationFrame(run);
+}
 // What the reader has under their hand stays where it is on the screen while the page changes, also when the words above it
 // grow, shrink or move away.
 function hold(el, change) {
+  halt();
   const from = el && topOf(el);
   change();
   if (el) scrollBy({ top: topOf(el) - from, behavior: 'instant' });
@@ -64,12 +87,10 @@ function inSight() {
   const { top, bottom } = bar.getBoundingClientRect();
   return top < 1 ? [...document.querySelectorAll('.door,.told')].find((el) => el.getBoundingClientRect().bottom > Math.max(0, bottom)) : null;
 }
-// Bring the page from the top of one thing to the end of another into sight, and move it no further than that takes. If the
-// window is too low for both, the end of the second is in sight.
-function reveal(from, until, glide = false) {
-  const above = topOf(from) - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), below = until.getBoundingClientRect().bottom + 12 - innerHeight;
-  scrollBy({ top: Math.max(Math.min(above, 0), below), behavior: glide && !still() ? 'smooth' : 'instant' });
-}
+// How far the page has to move until everything from the top of one thing to the end of another is in sight, and no further. If the
+// window is too low for both, the end of the second counts.
+const kept = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), endOf = (el) => el.getBoundingClientRect().bottom;
+const away = (from, until) => Math.max(Math.min(topOf(from) - kept(), 0), endOf(until) + 12 - innerHeight);
 // The words of the chosen doorway stand under the storey of that doorway: in the wall after the next bay with room for them
 // (--words in the styles), or below it, beside or above the words of the scene. They are moved and not only painted there, so
 // that a keyboard and a screen reader meet them in the order of the eye.
@@ -86,9 +107,56 @@ function placeWords() {
 // After an act from the words of a doorway: el, or the doorway if there is nothing left to press, has the focus and is in sight.
 // Where the words went along with the story to another storey, so are the doorway they belong to now and their first line.
 function follow(el) {
-  const door = $('d-' + selected), near = rooms().length > 0;
-  reveal(near || !el ? door : el, el || (near ? $('pick-is') : door), true);
+  glide(() => {
+    const door = $('d-' + selected), near = rooms().length > 0;
+    return away(near || !el ? door : el, el === $('do') ? el : el || near ? $('pick-is') : door);
+  });
 }
+
+// ---------------------------------------------------------------- a step of the story, by the main button or Back
+// How much of something is in sight under the bar, from 0 to 1.
+const seen = (el) => { const { top, bottom, height } = el.getBoundingClientRect(); return Math.max(0, Math.min(bottom, innerHeight) - Math.max(top, endOf(bar), 0)) / height; };
+// How far it is to the doorway where the story is now, with the whole explanation if the window has room for it, or else with the
+// first line of its words. The bar comes to the top of the window with it. In a window so low that the bar does not stay there, the
+// page does not move.
+function toDoorway() {
+  if (getComputedStyle(bar).position !== 'sticky') return 0;
+  const door = $('d-' + selected), why = $('pick-why'), by = away(door, endOf(why) - topOf(door) <= innerHeight - 12 - kept() ? why : $('pick-is'));
+  return topOf(bar) > 0 ? Math.max(by, topOf(bar)) : by;
+}
+// The first doorway in sight keeps its place. If less than half of the opening where the story goes on is in sight then, the page
+// goes there, except for a reader who is at the scene's words.
+function step(e, change) {
+  const first = inSight(), reads = !frame && first === told && seen(told) >= 0.5;
+  hold(first, change);
+  if (!reads && seen($('d-' + selected).querySelector('.way')) < 0.5) glide(toDoorway);
+  standFor(e);
+}
+// A button can move away from under the finger as the story goes on: to the top of the window, because its label gets shorter, or
+// with the words it stands in. For a moment a press at that spot, no wider than a fingertip, still means the same button, so that
+// the second press of a quick pair hits nothing else. The button of an act (act: what it said) is meant only while it offers the
+// same act. Another act that has come there cannot be used before the page has been at rest for a moment: nobody has read it yet.
+// A press anywhere else, a key or the wheel ends all this at once. There is nothing here for a keyboard or a screen reader.
+const standIn = h('i', { class: 'stand-in', 'aria-hidden': 'true' });
+let meant = null, ends = 0; // meant: the button a press there still means, if any
+function lift() { clearTimeout(ends); standIn.remove(); }
+function keep(ms) { clearTimeout(ends); ends = setTimeout(lift, ms); }
+function standFor({ currentTarget: button, clientX: x, clientY: y, detail }, act = '') {
+  const { left, right, top, bottom } = button.getBoundingClientRect(), goes = frame && (act || topOf(bar) > 0);
+  const same = () => !act || (!button.hidden && button.textContent === act);
+  if (!detail || (!goes && same() && x >= left && x <= right && y >= top && y <= bottom)) return;
+  meant = () => same() && button; standIn.style.left = x + 'px'; standIn.style.top = y + 'px';
+  document.body.append(standIn); keep(frame || same() ? AGAIN : AGAIN - GLIDE);
+}
+standIn.addEventListener('mousedown', (e) => e.preventDefault()); // the focus stays where it is
+standIn.addEventListener('click', () => { const button = meant(); if (button) { button.click(); keep(AGAIN); } });
+// Whatever the reader does ends the glide, but for a press on the two buttons themselves: that is the next step, with its own.
+// The stand-in goes right after the event and not during it, or Firefox drops the turn of the wheel that came to it.
+for (const type of ['pointerdown', 'pointercancel', 'wheel', 'keydown']) addEventListener(type, (e) => {
+  const spot = e.target === standIn, press = type === 'pointerdown' || e.key === 'Enter' || e.key === ' ';
+  if (!spot || !press) keep(0); else if (meant()) keep(AGAIN);
+  if (!press || !(spot || e.target.closest('#back,#next'))) halt();
+}, { capture: true, passive: true });
 
 // ---------------------------------------------------------------- the wall
 const wall = mountWall({
@@ -175,7 +243,7 @@ function render(cause, dragging = false) {
   put($('told'), off || b.say);
   $('told-k').replaceChildren(...[measured() ? kind('measured') : '', state.lost ? kind('conditional') : '', !off && b.derived ? kind('derived') : ''].filter(Boolean));
   put($('back'), off ? 'Put it back' : 'Back');
-  $('back').disabled = !off && at === 0;
+  $('back').setAttribute('aria-disabled', String(!off && at === 0)); // it rests at the first scene, and the focus stays on it
   // The main button names an act, and pressing it shows what that act left behind. It rests where the wall does not allow it.
   put($('next'), beats[(at + 1) % beats.length].cta);
   $('next').disabled = !follows(data, state, beats[(at + 1) % beats.length]);
@@ -213,11 +281,11 @@ function placeMarker() {
   marker.style.transform = '';
 }
 
-$('next').addEventListener('click', () => { const by = beats[(at + 1) % beats.length].by; hold(inSight(), () => to(at + 1, off || by.length > 1 ? '' : by[0])); });
-$('back').addEventListener('click', () => hold(inSight(), () => to(off ? at : at - 1)));
-$('do').addEventListener('click', () => { hold($('d-' + selected), () => go(selected)); if ($('do').hidden) wall.focus(selected); follow($('do').hidden ? null : $('do')); });
+$('next').addEventListener('click', (e) => { const by = beats[(at + 1) % beats.length].by; step(e, () => to(at + 1, off || by.length > 1 ? '' : by[0])); });
+$('back').addEventListener('click', (e) => { if (off || at) step(e, () => to(off ? at : at - 1)); });
+$('do').addEventListener('click', (e) => { const act = $('do').textContent; hold($('d-' + selected), () => go(selected)); if ($('do').hidden) wall.focus(selected); follow($('do').hidden ? null : $('do')); standFor(e, act); });
 for (const s of document.querySelectorAll('[data-moment]')) s.addEventListener('click', () => hold(inSight(), () => to(beats.findIndex((b) => b.moment.id === s.dataset.moment))));
-addEventListener('resize', () => { placeWords(); wall.resize(); });
+addEventListener('resize', () => { lift(); placeWords(); wall.resize(); stood = scrollY; });
 
 // ---------------------------------------------------------------- the evidence
 const dialog = $('ev');
@@ -318,11 +386,11 @@ function toWall(s, act, from, used) {
   at = scene < 0 ? beats.findIndex((b) => b.state.vault === s.vault) : scene;
   off = scene < 0 ? 'This moment comes from ' + from + ' further down. ' + words(s.vault, doorOf(data, s, act).key, now(), used) : '';
   tell('');
-  // At once, not in a glide: WebKit gives up a glide when something gets the focus, and the reader stayed at the tables.
+  // At once, not in a glide: the reader comes from the tables, far below.
   // Where the wall has storeys the window starts at the doorway, with its words under it; else it shows all it can of the wall.
   const door = $('d-' + selected);
   if (rooms().length) door.scrollIntoView({ block: 'start', behavior: 'instant' });
-  else { $('wall').scrollIntoView({ block: 'center', behavior: 'instant' }); reveal(door, door); }
+  else { $('wall').scrollIntoView({ block: 'center', behavior: 'instant' }); scrollBy({ top: away(door, door), behavior: 'instant' }); }
   wall.focus(selected);
 }
 $('told-ev').addEventListener('click', toldEvidence);

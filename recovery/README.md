@@ -182,8 +182,16 @@ in Chromium from 320 to 1920 pixels wide, and in Firefox and WebKit from 390 to 
 goes through every scene and compares the wall with the page's data. The answer has to stay at the top of the window
 with the allowance, with just the room kept free below them that they need, and the words of the chosen doorway close
 under its storey, for the keyboard in the same order as for the eye. In three scenes it presses each doorway after each
-other one, then it drags the days and steps through the story, and nothing the reader touches may move on the screen by
-more than a pixel. After every jump from the tables or from the later study's list the doorway has to be in sight, and
+other one, and it drags the days, and nothing the reader touches may move on the screen by more than a pixel. From six
+places on the page it goes through the story and back, in one context of each engine at nine more window sizes: nothing
+may move if at least half of the doorway where the story goes on is in sight, and if less is, the page has to bring it
+there, with the first line of its words. It presses the two buttons twice and four times quickly, and no press may reach
+anything else, while a press at another place, a key and the wheel have to work at once. It presses the act in the words
+of every doorway twice at one spot: the second press has to be a second act where the button still offers the same one,
+and may do nothing anywhere else. Steps and acts by keyboard may not guard any spot at all. While the page glides it
+turns the wheel, presses keys and the wall, scrolls back, scrolls with a finger, turns the phone and zooms in with two
+fingers, and the page may not go against it. After every jump from the tables or from the later study's list the doorway
+has to be in sight, and
 where the wall has storeys the first line of its words as well. In four scenes it moves the request to every whole day
 and requires every doorway to be dashed on each day without a call in that vault's run. By keyboard it also stops at the
 last second before day 7 and before day 21, it moves a request back in time, and after a jump from an evidence panel it

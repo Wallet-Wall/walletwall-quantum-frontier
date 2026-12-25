@@ -120,6 +120,12 @@ shut. One that was open keeps its light until the last brick is in, 520 ms after
 Jumping to another scene plays no journey, because no act led there. A stone that is on the rail already slides to its new
 day in 140 ms.
 
+The page itself glides in two cases only: when the story goes on or back to a doorway that is less than half in sight,
+and when an act from the words of a doorway leads to one that is out of sight. A glide takes 420 ms, and the reader
+comes first: a touch, a key, a turn of the wheel or any other scrolling ends it, and the page stays where the reader has
+it. Another press on the main button or on Back is the next step, with a glide of its own if it needs one. While a
+reader has zoomed in with two fingers, the page does not move by itself.
+
 A reader who asks for reduced motion gets every change at rest.
 
 ## Three layouts
@@ -138,14 +144,23 @@ sight: it depends on the sentence, on the labels and on the reader's own letters
 spare, and there they scroll away.
 
 The words of the chosen doorway, with its button and its evidence, stand on the paper right under the storey of that
-doorway, and go with the choice. If the wall has one storey, that is below it, next to the words of the scene. If it has
-more, that is in the wall, and below it for the gate. A wall with two storeys, in a window of up to 500 px in height such as a
-phone held sideways, has doorways six courses high, as on a phone held upright.
+doorway, and go with the choice. The way to the evidence stands beside the name of the doorway, so that it is in sight
+together with the result. If the wall has one storey, the words are below it, next to the words of the scene. If it has
+more, they are in the wall, and below it for the gate. A wall with two storeys, in a window of up to 500 px in height
+such as a phone held sideways, has doorways six courses high, as on a phone held upright.
 
 **What the reader touches stays where it is.** The words may grow, shrink or move away above it, but the doorway that is
-pressed and the days on which a stone is dragged keep their place on the screen. So does the first doorway in sight when the
-story goes a step on or back. After an act from the words themselves, the page follows them to the doorway where the story
-goes on.
+pressed and the days on which a stone is dragged keep their place on the screen. So does the first doorway in sight when
+the story goes a step on or back, as long as at least half of the doorway where the story goes on is in sight. If less
+of it is, the page glides there. The answer and the two buttons stay at the top of the window, or move there once if
+they were not there yet. A reader who is at the scene's text below the wall stays there. After an act from the words
+themselves, the page follows them to the doorway where the story goes on.
+
+If one of the two buttons moves away from under the finger on such a step, a second press at the same spot within 0.7
+seconds still means that button. The button of an act in the words is kept the same way for as long as it offers the
+same act, so two quick presses on Spend are two spends. If it offers another act after the first press, or none, a
+second press at the same spot does nothing until the page has been at rest for 0.28 seconds, because nobody has read
+the new act yet. Everything else works at once, the keyboard and scrolling included.
 
 The wall is as wide as the window and ends at the window's edge. At rest nothing on it passes that edge. The words beside a
 sliding stone can, for a moment, and a phone answers a page wider than its window by zooming out.
@@ -161,6 +176,8 @@ sliding stone can, for a moment, and a phone answers a page wider than its windo
 - Where the words of a doorway stand in the wall, they come there in the order of focus and of reading as well. If they move
   while one of their buttons has the focus, the button keeps it.
 - What gets the focus stops below the answer and the allowance, and in the tables beside the fixed first column.
+- At the first scene Back does nothing and is announced as unavailable, but a reader who has just pressed it keeps the
+  focus.
 - The evidence opens in one dialog, which takes focus and gives it back. Its Close button stays in view.
 - The page arrives showing its first scene. Without JavaScript it stays there, says so, and shows no control that needs the
   script. The tables below the wall have a row for every moment the lab tried in that vault, either way.

@@ -387,6 +387,17 @@ test('every control has a name and a role a keyboard can reach', () => {
   assert.doesNotMatch(markup, /<th\b[^>]*>\s*<\/th>/, 'every table heading says something');
 });
 
+test('the way to the evidence stands beside the name of the doorway, before its result, and the button of the act comes last', () => {
+  const pick = /<div class="pick" id="pick">([\s\S]*?)\n    <\/div>/.exec(markup)[1], ids = (s) => [...s.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids(pick), ['pick-h', 'pick-ev', 'pick-is', 'pick-why', 'pick-left', 'pick-needs', 'do'], 'a keyboard and a screen reader meet them in this order');
+  assert.deepEqual(ids(/<div class="pick-t">([\s\S]*?)<\/div>/.exec(pick)?.[1] ?? ''), ['pick-h', 'pick-ev'], 'one row for the name and the way to the evidence');
+});
+
+test('Back rests at the first scene without giving up the focus, and looks as every resting button does', () => {
+  assert.doesNotMatch(code, /\$\('back'\)\.disabled/, 'a disabled button loses the focus of whoever pressed it');
+  assert.match(text('src', 'style.css'), /\n\.btn:disabled,\.btn\[aria-disabled="true"\]\{opacity:\.45;cursor:default;box-shadow:none\}/);
+});
+
 test('the page arrives showing its first scene, so an unread wall never looks like an open one', () => {
   const beat = data.moments[0].beats[0], first = normalize(beat.state), plain = (s) => s.replace(/<!--.*?-->|<[^>]+>/g, '').trim();
   const at = (id) => plain(new RegExp(`<p[^>]* id="${id}"[^>]*>([\\s\\S]*?)</p>`).exec(markup)[1]);
@@ -433,7 +444,7 @@ test('every text colour reaches 4.5 to 1 on its ground, and nothing dims text', 
   for (const [selector, ink, ground] of pairs) if (ground || ink !== '#fff') assert.ok(contrast(ink, ground || GROUND[ink]) >= 4.5, `${selector}: ${contrast(ink, ground || GROUND[ink]).toFixed(2)}`);
   assert.ok(pairs.filter(([, ink, ground]) => ink === '#fff' && ground).length >= 4, 'white is judged on the ground its own rule sets');
   // what may be translucent: the drawing behind headings, a button that is switched off, and the empty rail
-  assert.deepEqual(rules.filter(([, body]) => /;opacity:/.test(body)).map(([selector]) => selector), ['.wall::before', '.btn:disabled', '.rail:not([data-live]) .rail-t,.rail:not([data-live]) .plumb']);
+  assert.deepEqual(rules.filter(([, body]) => /;opacity:/.test(body)).map(([selector]) => selector), ['.wall::before', '.btn:disabled,.btn[aria-disabled="true"]', '.rail:not([data-live]) .rail-t,.rail:not([data-live]) .plumb']);
   assert.ok(contrast('cream-2', 'char', 0.55) < 4.5, 'control: the day labels dimmed to 55% are too faint');
 });
 
