@@ -34,6 +34,27 @@ function onRecord(s, act) {
   const asMany = (c) => act !== 'cancelRecovery' || c.used === String(s.used);
   return Object.entries(data.vaults[s.vault].calls).filter(([, c]) => c.act === act && c.proper && c.key === key && then(c) && asMany(c)).map(([id]) => id);
 }
+// The same for the calls a later study made to other vaults, which decide no doorway. The review counts "after the credential's
+// cancellation" as a situation of its own, so there only a call made after a cancellation speaks.
+function elsewhere(s, act) {
+  const phase = !s.request ? 'none' : s.request.since < OPENS ? 'waiting' : s.request.since < CLOSES ? 'open' : 'expired';
+  const key = [s.verifier, phase, ...(s.request ? [s.request.kind] : []), s.used >= 2 ? 'spent' : 'left'].join('.');
+  const then = (c) => !s.request || (s.request.since === 0 ? Number(c.since) <= FIRST_MINUTES : Number(c.since) === s.request.since);
+  const apart = s.vault === 'B' && act === 'initiateVerifierRecovery' && s.verifier === 'answers' && !s.request && s.ended === 'cancelled';
+  return Object.entries(data.later.calls).filter(([, c]) => c.of === s.vault && c.act === act && c.key === key && then(c) && (act !== 'cancelRecovery' || c.used === String(s.used)) && (!apart || c.ended === 'cancelled')).map(([ref]) => ref);
+}
+// Every call of one act at this very moment, whatever number of cancellations had been used by then. The wall shows one number, and
+// a call that met another is not behind its doorway. Then the words may not say that there is none at this moment: they have to
+// name what separates the two. For Cancel that is the number, and for every other act whether a cancellation is left.
+const USED = ['no cancellation', 'one cancellation', 'both cancellations'], spentBy = (c) => c.used === '2';
+const own = (s) => Object.values(data.vaults[s.vault].calls).filter((c) => c.proper), others = (s) => Object.values(data.later.calls).filter((c) => c.of === s.vault);
+const atThatMoment = (s, act, calls) => calls.filter((c) => { const p = c.key.split('.'); return c.act === act && p[0] === s.verifier && (s.request ? p[2] === s.request.kind && (s.request.since === 0 ? Number(c.since) <= FIRST_MINUTES : Number(c.since) === s.request.since) : p[1] === 'none'); });
+function counted(s, act) {
+  if (act === 'cancelRecovery') return `with ${USED[s.used]} used`;
+  return atThatMoment(s, act, [...own(s), ...others(s)]).some((c) => spentBy(c) !== (s.used === 2)) ? (s.used === 2 ? 'with both cancellations used' : 'with a cancellation left') : '';
+}
+// The wall at the moment of a later call: at its own second, or on the first stop when it was made in the first minutes.
+const momentOf = (c) => M.stateAt(data, c.of, c.key, c.since === '' ? '' : Number(c.since) <= FIRST_MINUTES ? 0 : Number(c.since), c.used, c.ended);
 // Every properly made call to one of the six acts while a request was on record, with the state it was made in.
 const timed = Object.entries(data.vaults).flatMap(([vault, v]) => Object.entries(v.calls)
   .filter(([, c]) => c.proper && c.since !== '' && M.ACTS.includes(c.act))
@@ -55,6 +76,8 @@ function explore() {
   return [...seen.values()].map((x) => x.s);
 }
 const states = explore();
+// The same, and every moment at which any vault was called, with none, with one and with both cancellations used.
+const everywhere = [...states, ...[...timed.map(({ c, at }) => at(Number(c.since) <= FIRST_MINUTES ? 0 : Number(c.since))), ...Object.values(data.later.calls).map(momentOf)].flatMap((s) => [0, 1, 2].map((used) => ({ ...s, used })))];
 
 test('positive control: the walk reaches both vaults, every phase, both kinds of request and a spent count', () => {
   assert.ok(states.length > 150, `${states.length} states`);
@@ -74,6 +97,103 @@ test('in every reachable state a doorway shows what the lab recorded at that sec
     met[d.status]++;
   }
   for (const [status, n] of Object.entries(met)) assert.ok(n > 50, `positive control: ${status} was met ${n} times`);
+});
+
+// ---------------------------------------------------------------- what a later study adds
+test('a later study changes no doorway: its calls are named beside dashed ones only, and open, shut or undo nothing', () => {
+  const alone = { ...data, later: { ...data.later, calls: {} } };
+  let named = 0;
+  for (const s of [...states, ...Object.values(data.later.calls).map(momentOf)]) for (const act of M.ACTS) {
+    const d = M.doorOf(data, s, act), where = `${act} in ${JSON.stringify(s)}`;
+    assert.deepEqual({ ...d, later: [] }, M.doorOf(alone, s, act), `${where}: the same doorway without the later study`);
+    assert.deepEqual(M.apply(data, s, act), M.apply(alone, s, act), where);
+    assert.deepEqual([...d.later].sort(), d.status === 'unmeasured' ? elsewhere(s, act).sort() : [], where);
+    if (d.later.length) { named++; assert.equal(M.apply(data, s, act), null, `${where}: nothing there can be used`); }
+  }
+  assert.ok(named > 60, `positive control: ${named} doorways name a later call`);
+});
+
+test('a later call in words: the act, its own second, and the situation as far as the wall tells it apart', () => {
+  const said = (ref) => Object.values(M.laterWords(data, ref)).join(' | ');
+  assert.equal(said('vc:p2-spend-in-the-second-of-its-deadline'), 'Spend | 1,010 seconds after the request | The verifier answers. A request for a new key and verifier.');
+  assert.equal(said('dc:k4'), 'Cancel | One second after the request | The verifier answers. A request for a new key. One cancellation used.');
+  assert.equal(said('vc:p2-cancellation-at-the-expiry'), 'Cancel | The first second of day 21 | The verifier answers. A request for a new key and verifier. No cancellation used.');
+  assert.equal(said('ve:e11-ordinary-initiation'), 'Name a new key | No request | The verifier answers. The holder had cancelled the last request. Both cancellations used.');
+  assert.equal(said('ve:e17'), 'Name a new key | Day 21, 200 seconds in | The verifier answers. A request for a new key and verifier. Both cancellations used.');
+  assert.equal(said('ve:e16-the-same-ordinary-initiation-sent-again'), 'Name a new key | Day 21, 103 seconds in | The verifier answers. A request for a new key and verifier. Both cancellations used.');
+});
+
+test('each call of the later study stands beside one doorway, at its own second, and never at a second beside it', () => {
+  const calls = Object.entries(data.later.calls);
+  assert.deepEqual([calls.filter(([, c]) => !c.again).length, calls.filter(([, c]) => c.again).length], [43, 7], 'properly made ones, and earlier ones sent again');
+  let edges = 0;
+  for (const [ref, c] of calls) {
+    const s = momentOf(c), d = M.doorOf(data, s, c.act);
+    assert.deepEqual([d.status, d.calls, d.later], ['unmeasured', [], [ref]], ref);
+    if (c.since === '') continue;
+    for (const near of [s.request.since - 1, s.request.since + 1]) { if (near < 0 || near === Number(c.since)) continue; edges++; assert.ok(!M.doorOf(data, M.elapse(s, near), c.act).later.includes(ref), `${ref}, at ${near} s`); }
+  }
+  assert.ok(edges > 60, `positive control: ${edges} seconds beside them`);
+});
+
+test('the browser check measures the bar at the top with the longest sentence that can stand there', () => {
+  const [, longest] = /^const LONGEST = '([^'\n]+)';$/m.exec(readFileSync(path.join(EX, 'tools', 'xcheck.mjs'), 'utf8')), all = new Set([...beats.map((b) => b.answer), ...everywhere.map((s) => M.answerFor(data, s))]);
+  assert.ok(all.has(longest) && all.size > 40, `${all.size} sentences`);
+  assert.deepEqual([...all].filter((t) => t.length > longest.length), []);
+});
+
+test('one rule says which second lies between the stops, and the page and its counts share it', () => {
+  assert.deepEqual([0, 1, 13, 1000, 1001, 1010, 86400, OPENS - 1, OPENS, OPENS + 1, CLOSES - 1, CLOSES, CLOSES + 100].filter((t) => M.offStops(B, String(t))), [1001, 1010, OPENS + 1, CLOSES + 100]);
+  assert.equal(M.offStops(B, ''), false, 'with no request no clock runs');
+  for (const f of ['page', 'assemble']) assert.match(readFileSync(new URL(`../tools/${f}.mjs`, import.meta.url), 'utf8'), /\boffStops\(vaults\[/, f);
+});
+
+test('the first stop of the rail ends at 1,000 seconds: what was tried at 1,010 is not folded into it, nor into any other stop', () => {
+  // by hand: the seven later calls at seconds for which the wall has no stop, two earlier ones that were sent again at others, and
+  // how the rail names each second
+  const nine = { 've:e16-the-same-initiation-sent-again': [1814502, 'Day 21, 102 seconds in'], 've:e16-the-same-ordinary-initiation-sent-again': [1814503, 'Day 21, 103 seconds in'], 'vc:p2-spend-in-the-second-of-its-deadline': [1010, 'Day 0, 1,010 seconds in'], 'vc:p2-cancellation-in-the-second-of-its-deadline': [1050, 'Day 0, 1,050 seconds in'], 'vc:p2-withdrawal-in-the-second-of-its-deadline': [1060, 'Day 0, 1,060 seconds in'], 'vc:p2-second-replacing-initiation': [1070, 'Day 0, 1,070 seconds in'], 'vc:p2-second-ordinary-initiation': [1072, 'Day 0, 1,072 seconds in'], 've:e16-spend': [1814501, 'Day 21, 101 seconds in'], 've:e17': [1814600, 'Day 21, 200 seconds in'] };
+  for (const [ref, [since, words]] of Object.entries(nine)) {
+    const c = data.later.calls[ref], s = momentOf(c);
+    assert.deepEqual([s.request.since, M.instant(B, since)], [since, words], ref);
+    assert.ok(!M.stopsOf(B).includes(since), `${ref}: no stop`);
+    for (const stop of M.stopsOf(B)) assert.ok(!M.doorOf(data, M.elapse(s, stop), c.act).later.includes(ref), `${ref} at the stop ${stop}`);
+    const at = M.doorsOf(data, s);
+    assert.deepEqual([at.filter((d) => d.status !== 'unmeasured').length, at.filter((d) => d.later.length).map((d) => d.act)], [0, [c.act]], `${ref}: the wall is dashed at that second, and one doorway names the call`);
+  }
+});
+
+test('a dashed doorway says when a later study tried the act in another vault, and with what result', () => {
+  const live = (kind, since, more = {}) => start('B', { request: { kind, since }, ...more });
+  const N = 'Not measured here', YES = 'Accepted in another vault.', NO = 'Refused in another vault.';
+  const table = [ // by hand, from the record of the later study
+    [live('replacing', OPENS), 'spend', [N, YES]], [live('replacing', OPENS), 'cancelRecovery', [N, YES]], [live('replacing', OPENS), 'cancelRecoveryByQuorum', ['Not measured', 'The rules allow it.']],
+    [live('replacing', OPENS - 1), 'executeRecovery', [N, NO]], [live('ordinary', CLOSES - 1), 'executeRecovery', [N, YES]], [live('replacing', 1010), 'spend', [N, YES]], [live('replacing', 1010), 'cancelRecovery', ['Not measured', 'The rules allow it.']],
+    [live('replacing', 0), 'initiateRecovery', [N, NO]], [start('B', { verifier: 'silent' }), 'cancelRecovery', [N, NO]], [start('B', { verifier: 'silent', used: 1, ended: 'cancelled' }), 'cancelRecovery', ['Not measured', '']],
+    [start('B', { used: 2, ended: 'cancelled' }), 'initiateVerifierRecovery', [N, NO]], [live('replacing', CLOSES, { used: 2 }), 'initiateRecovery', [N, YES]], [live('replacing', CLOSES, { used: 2, verifier: 'silent' }), 'initiateVerifierRecovery', [N, YES]], // earlier calls sent again
+    [start('B', { used: 1, ended: 'cancelled' }), 'initiateVerifierRecovery', [N, NO]], [start('A', { used: 1, request: { kind: 'ordinary', since: 0 } }), 'cancelRecovery', [N, YES]],
+    [start('A', { lost: true, request: { kind: 'ordinary', since: OPENS - 1 } }), 'cancelRecovery', [N, 'Nobody holds key 1.']], [start('A', { request: { kind: 'ordinary', since: OPENS - 1 } }), 'cancelRecovery', [N, YES]]
+  ];
+  for (const [s, act, want] of table) for (const chosen of [false, true]) assert.deepEqual(M.underOf(data, s, M.doorOf(data, s, act), chosen), want, `${act} in ${JSON.stringify(s)}`);
+});
+
+test('beside such a doorway the page names the study and the vault, and says that the wall shows one run', () => {
+  const live = (since, more = {}) => start('B', { request: { kind: 'replacing', since }, ...more }), says = (s, act) => M.blankOf(data, s, M.doorOf(data, s, act));
+  const STUDIES = 'The studies cited here (research cutoff: December 23, 2026)', TO = 'to another vault with the same contract and settings: Lab #34, vault', HERE = `${STUDIES} have one, made in a later study ${TO}`, ONE = 'This wall shows one run, so the doorway stays dashed.';
+  const REVIEW = 'When the lab\'s own review was written, this situation was not on record.', AGAIN = 'An earlier call to that vault was sent again, unchanged.';
+  assert.equal(says(live(OPENS), 'spend'), `The run on this wall has no properly made call of this act at this moment. ${HERE} vc. It was accepted there. ${ONE}`);
+  assert.equal(says(live(OPENS), 'cancelRecovery'), `The run on this wall has no properly made call of this act at this moment, with no cancellation used. ${HERE} vc. It was accepted there. ${ONE}`);
+  assert.equal(says(live(OPENS - 1), 'executeRecovery'), `The run on this wall has no properly made call of this act at this moment. ${HERE} vc. It was refused there: too early. ${ONE}`);
+  // the first stop stands for minutes, so there the call's own second is named
+  assert.equal(says(start('A', { used: 1, request: { kind: 'ordinary', since: 0 } }), 'cancelRecovery'), `The run on this wall has no properly made call of this act at this moment, with one cancellation used. ${HERE} dc. It was accepted there, one second after the request. ${ONE}`);
+  // at a gap that the review names, the review's words come first, and stand for what the page says of the wall's own run
+  assert.equal(says(live(0), 'initiateRecovery'), `${REVIEW} ${STUDIES} now have a properly made call of this act, ${TO} ve. It was refused there, 13 seconds after the request: a request is already live. ${ONE}`);
+  // an earlier call that was sent again is a repeat, and nowhere is it called properly made
+  // here the later study has a properly made call too, but with a cancellation left: so the words say what these two were made with
+  assert.equal(says(live(CLOSES, { used: 2 }), 'initiateRecovery'), `The run on this wall has no properly made call of this act at this moment, with both cancellations used. ${STUDIES} have a repeat, made in a later study ${TO} ve. ${AGAIN} It was accepted there. ${ONE}`);
+  assert.equal(says(live(CLOSES, { used: 2 }), 'initiateVerifierRecovery'), `${REVIEW} ${STUDIES} now have a repeat with both cancellations used, made ${TO} ve. ${AGAIN} It was refused there: the verifier answers. ${ONE}`);
+  assert.equal(says(live(CLOSES), 'initiateVerifierRecovery'), `${REVIEW} ${STUDIES} now have a properly made call of this act with a cancellation left, ${TO} vc. It was refused there: the verifier answers. ${ONE}`);
+  assert.equal(says(start('B', { verifier: 'silent' }), 'cancelRecovery'), `The run on this wall has no properly made call of this act in this situation, with no cancellation used. ${HERE} vc. It was refused there: no live request. ${ONE}`);
+  for (const [ref, c] of Object.entries(data.later.calls)) { const text = says(momentOf(c), c.act); assert.ok(text.includes(`: Lab #34, vault ${ref.slice(0, 2)}. ${c.again ? AGAIN + ' ' : ''}It was ${c.outcome === 'ACCEPT' ? 'accepted' : 'refused'} there`) && text.endsWith(ONE) && / have a repeat(?: with [a-z ]+)?, /.test(text) === (c.again !== ''), `${ref}: ${text}`); }
 });
 
 test('an answer holds for the second it was recorded in, and not for the second before it or after it', () => {
@@ -191,6 +311,61 @@ test('what the documents say is told apart from what was seen: it never opens a 
   for (const r of data.rules) assert.ok(['allowed', 'refused'].includes(r.says) && r.quotes.length && r.quotes.every((q) => data.quotes[q]), 'every rule is somebody\'s sentence');
 });
 
+test('no dashed doorway denies a call of its very moment: where only the cancellations tell the two apart, its words name them', () => {
+  const met = { none: 0, 'with a cancellation left': 0, 'with both cancellations used': 0 };
+  for (const s of everywhere) for (const d of M.doorsOf(data, s).filter((x) => x.status === 'unmeasured')) {
+    const n = counted(s, d.act), then = s.request ? 'at this moment' : 'in this situation', said = M.blankOf(data, s, d), again = d.later.length && data.later.calls[d.later[0]].again;
+    const must = !d.later.length ? ` is on record ${then}${n && `, ${n},`} for a vault with this contract and these settings in the studies `
+      : d.gap ? ` now have ${again ? 'a repeat' : 'a properly made call of this act'}${n && ` ${n}`}, ${again ? 'made ' : ''}to another vault `
+      : ` has no properly made call of this act ${then}${n && `, ${n}`}. The studies `;
+    assert.ok(said.includes(must), `${d.act} in ${JSON.stringify(s)}: "${said}" does not say "${must}"`);
+    if (d.act !== 'cancelRecovery') met[n || 'none']++;
+  }
+  assert.ok(Object.values(met).every((n) => n > 20), `positive control: ${JSON.stringify(met)}`);
+  // by hand, in the scenes: the lab called these acts at these moments, and then a cancellation was left, or for the last one none was
+  const story = beats.flatMap((b) => { const s = M.normalize(b.state); return M.doorsOf(data, s).filter((d) => d.status === 'unmeasured' && d.act !== 'cancelRecovery' && /, with (a cancellation left|both cancellations used)[.,]/.test(M.blankOf(data, s, d))).map((d) => `${b.id} ${d.act}`); });
+  assert.deepEqual(story, ['cancel-2 spend', 'cancel-2 cancelRecoveryByQuorum', 'cancel-2 initiateRecovery', 'cancel-2 executeRecovery', 'cancel-3 spend', 'cancel-3 cancelRecoveryByQuorum', 'cancel-3 initiateVerifierRecovery', 'cancel-3 executeRecovery', 'expiry-1 spend']);
+  // the scene that speaks of its whole wall names it too
+  assert.ok(beats.find((b) => b.id === 'cancel-2').say.endsWith(' The rest of the wall was not measured at this moment, with both cancellations used.'));
+});
+
+// The review names a situation that the later study has tried since, but only at some seconds. At any other the doorway names no
+// call, and the words would leave the reader with the review's old finding. So they say what the later study saw, and the evidence
+// lists those calls. Here by hand: four, in two vaults, each refused because a request was live.
+test('at a gap of the review the page says that a later study tried it at other moments, and names just those calls', () => {
+  const FOUR = ['vc:p2-second-ordinary-initiation', 'vc:p2-second-ordinary-initiation-in-the-last-live-second', 've:e14-ordinary-initiation-in-the-last-live-second', 've:e2-ordinary-initiation'];
+  assert.deepEqual(FOUR.map((ref) => [data.later.calls[ref].act, data.later.calls[ref].outcome].join(' ')), Array(4).fill('initiateRecovery RecoveryLive'));
+  assert.deepEqual([...new Set(FOUR.map((ref) => data.later.calls[ref].vault))], ['vc', 've'], 'other vaults, and not one');
+  let met = 0, near = 0;
+  for (const s of everywhere) for (const d of M.doorsOf(data, s)) {
+    const want = d.gap && !d.later.length ? FOUR : [], where = `${d.act} in ${JSON.stringify(s)}`;
+    assert.deepEqual([...M.sinceThen(data, s, d)].sort(), want, where); if (!want.length) continue;
+    // "at other moments" is not true of a call made at this one that met another count
+    const here = atThatMoment(s, d.act, FOUR.map((ref) => data.later.calls[ref])), at = `at other moments${here.length ? ' or with a cancellation left' : ''}`; met++; if (here.length) near++;
+    assert.ok(here.every((c) => !spentBy(c)) && (!here.length || s.used === 2), where);
+    assert.equal(M.otherMoments(data, s, d.act), at, where);
+    assert.ok(M.blankOf(data, s, d).includes(` in other vaults, ${at}, and it was refused each time. `), where);
+  }
+  assert.ok(met > 20 && near > 0, `positive control: ${met}, ${near}`);
+  // were one of them accepted, the page would not sum them up
+  const s = start('B', { request: { kind: 'replacing', since: 3 * M.DAY } }), odd = { ...data, later: { ...data.later, calls: { ...data.later.calls, [FOUR[0]]: { ...data.later.calls[FOUR[0]], outcome: 'ACCEPT' } } } };
+  const said = (d) => M.blankOf(d, s, M.doorOf(d, s, 'initiateRecovery'));
+  assert.ok(said(data).includes(' at other moments, and it was refused each time. ')); assert.ok(said(odd).includes(' at other moments. No properly made call '), said(odd));
+});
+
+// Nothing is "not measured" for good: it is so in the studies cited, for a vault with this contract and these settings, up to a day.
+test('beside every dashed doorway the page says of which studies, which settings and which day that is true', () => {
+  const CUTOFF = 'December 23, 2026', met = { plain: 0, counted: 0, gap: 0 };
+  for (const s of states) for (const d of M.doorsOf(data, s)) {
+    if (d.status !== 'unmeasured' || elsewhere(s, d.act).length) continue; // a later study's call has a test of its own
+    const then = s.request ? 'at this moment' : 'in this situation', n = counted(s, d.act), here = atThatMoment(s, d.act, others(s)).length;
+    const want = `No properly made call of this act is on record ${then}${n && `, ${n},`} for a vault with this contract and these settings in the studies cited here (research cutoff: ${CUTOFF}).`;
+    assert.equal(M.blankOf(data, s, d), (d.gap ? `When the lab's own review was written, this situation was not on record. A later study has since tried it in other vaults, at other moments${here ? ' or with a cancellation left' : ''}, and it was refused each time. ` : '') + want, `${d.act} in ${JSON.stringify(s)}`);
+    met[d.gap ? 'gap' : n ? 'counted' : 'plain']++;
+  }
+  for (const [k, n] of Object.entries(met)) assert.ok(n > 20, `positive control: ${k} was met ${n} times`);
+});
+
 // A call can contradict a rule only where one was made. So this holds everywhere, on every day of every state.
 test('no rule and no doorway lets an act through whose signature the silent verifier would have to check', () => {
   let held = 0, stuck = 0;
@@ -258,7 +433,8 @@ test('Cancel is counted: its doorway stands only for calls made with as many can
     const s = start(vault, { verifier, used, request: { kind, since } }), where = `${vault} ${verifier} ${kind}, ${since} s, ${used} used`;
     assert.equal(status(s, 'cancelRecovery'), want[used], where);
     assert.equal(M.apply(data, s, 'cancelRecovery') !== null, want[used] === O, where);
-    if (want[used] === N && since < CLOSES) assert.equal(M.underOf(data, s, M.doorOf(data, s, 'cancelRecovery'), true)[1], used < 2 ? 'The rules allow it.' : 'The rules refuse it.', where);
+    const elsewhere = where === 'A answers ordinary, 0 s, 1 used'; // the later study's vault dc, one second after its request
+    if (want[used] === N && since < CLOSES) assert.equal(M.underOf(data, s, M.doorOf(data, s, 'cancelRecovery'), true)[1], elsewhere ? 'Accepted in another vault.' : used < 2 ? 'The rules allow it.' : 'The rules refuse it.', where);
   }
   assert.deepEqual([0, 1, 2].map((used) => status(start('A', { used }), 'cancelRecovery')), [X, X, X], 'with no request the first study tried it with none, with one and with both used');
   // every other act is told apart only by whether a cancellation is left, as the page says
@@ -280,11 +456,67 @@ test('the evidence lists every moment at which an act was tried, a counted cance
     const shown = M.triedAt(v, act).flatMap((m) => {
       const d = M.doorOf(data, M.stateAt(data, id, m.key, m.since, m.used), act), where = `${id} ${m.key} ${m.since} ${m.used} ${act}`;
       assert.equal(d.outcome, m.outcome, where);
-      assert.ok(d.calls.length && d.calls.every((c) => M.callsAt(v, m.key, m.since, act).includes(c) && v.calls[c].used === m.used), where);
+      assert.ok(d.calls.length && d.calls.every((c) => M.callsAt(v, m.key, m.since, act).includes(c) && (act === 'cancelRecovery' ? v.calls[c].used === m.used : m.used === '')), where);
       return d.calls;
     });
     assert.deepEqual(shown.sort(), Object.keys(v.calls).filter((c) => v.calls[c].proper && v.calls[c].act === act).sort(), `${id} ${act}: each call at one moment`);
   }
+});
+
+// The count stands beside the answer all the time, so it is also there when nothing can be cancelled. It is an allowance: the
+// vault's setting less what was used since the last takeover. Whether a cancellation is accepted is the doorway's to say.
+test('the allowance is what is left of the two cancellations, in every state a reader can reach, and it is not a permission', () => {
+  const left = (n) => `Cancellation allowance: ${n} of 2 left`; // two: the setting of both vaults, by hand
+  for (const vault of ['A', 'B']) assert.deepEqual([0, 1, 2].map((used) => M.allowanceOf(data, start(vault, { used }))), [left(2), left(1), left(0)]);
+  for (const s of states) assert.equal(M.allowanceOf(data, s), left(2 - s.used));
+  // the two are told apart: an allowance where nothing can be cancelled, and a doorway that is open only where one is left
+  const refusedWith = new Set(), openWith = new Set();
+  for (const s of states) { const d = status(s, 'cancelRecovery'); (d === 'refused' ? refusedWith : d === 'open' ? openWith : new Set()).add(2 - s.used); }
+  assert.deepEqual([[...refusedWith].sort(), [...openWith].sort()], [[0, 1, 2], [1, 2]]);
+  const run = start('A', { used: 0, request: { kind: 'ordinary', since: CLOSES } });
+  assert.deepEqual([M.allowanceOf(data, run), status(run, 'cancelRecovery')], [left(2), 'refused'], 'run out, with both left');
+  // beside the doorway the page says so, for Cancel alone
+  assert.equal(M.allowanceNote(data, start('B', { used: 1 }), 'cancelRecovery'), `${left(1)} until the next takeover. An allowance is not a permission: only this doorway shows whether the lab saw a cancellation accepted at this moment.`);
+  for (const act of M.ACTS.filter((a) => a !== 'cancelRecovery')) assert.equal(M.allowanceNote(data, start('B'), act), '', act);
+});
+
+// The count decides which calls stand behind Cancel, and nothing about the other acts. But it is on show beside all of them, so
+// a call that was made with another count has to say so.
+test('a call names the cancellations used before it if it is a cancellation, or if it had another number than the one on show', () => {
+  const { calls } = data.vaults.B, told = (id, ...shown) => M.countOf(calls[id], ...shown);
+  // by hand: b9 named a new key and verifier after one cancellation, b2-spend was tried before any
+  assert.deepEqual([told('b9', 0), told('b9', 1), told('b2-spend', 1), told('b2-spend', 0)], ['1', '', '0', '']);
+  assert.deepEqual([told('b9'), told('b2-spend')], ['', ''], 'with no count on show nothing is said');
+  assert.deepEqual([told('b10'), told('b10', 1), told('b10', 0)], ['1', '1', '1'], 'the second cancellation says it always');
+  // this does happen in the story: three doorways rest only on calls made with another count than their scene shows
+  const other = data.moments.flatMap((m) => m.beats).flatMap((b) => { const s = M.normalize(b.state); return M.doorsOf(data, s).filter((d) => d.calls.length && d.calls.every((c) => M.countOf(data.vaults[s.vault].calls[c], s.used) !== '' && d.act !== 'cancelRecovery')).map((d) => `${b.id} ${d.act}`); });
+  assert.deepEqual(other, ['silent-2 executeRecovery', 'cancel-1 spend', 'cancel-1 initiateRecovery']);
+});
+
+test('its count follows the acts: a cancellation takes one, a withdrawal and a request none, and a takeover gives both back', () => {
+  const counts = []; let s = start('B', { verifier: 'silent' });
+  for (const act of ['initiateVerifierRecovery', 'cancelRecovery', 'initiateVerifierRecovery', 'cancelRecovery', 'initiateVerifierRecovery', OPENS, 'executeRecovery']) { s = typeof act === 'number' ? M.elapse(s, act) : M.apply(data, s, act); counts.push(M.allowanceOf(data, s)[24]); }
+  assert.deepEqual(counts, ['2', '1', '1', '0', '0', '0', '2']);
+  const w = M.apply(data, start('A', { request: { kind: 'ordinary', since: 0 } }), 'cancelRecoveryByQuorum');
+  assert.equal(M.allowanceOf(data, w)[24], '2');
+});
+
+// A cell of the tables can stand for calls made with none and with one cancellation used. The wall it leads to shows a count
+// all the time, so the count has to be that of a call the cell stands for.
+test('a moment from the tables is shown with as many cancellations used as at a call it stands for', () => {
+  let shown = 0;
+  for (const [id, v] of Object.entries(data.vaults)) for (const { key, since } of M.momentsOf(v)) for (const act of M.ACTS) {
+    const calls = M.callsAt(v, key, since, act); if (!calls.length) continue;
+    const s = M.momentAt(data, id, key, since, act); shown++;
+    assert.ok(calls.some((c) => v.calls[c].used === String(s.used)), `${id} ${key} ${since} ${act}: ${s.used} used`);
+    assert.deepEqual({ ...s, used: 0 }, { ...M.stateAt(data, id, key, since), used: 0 }, 'and nothing else about it differs');
+    assert.notEqual(status(s, act), 'unmeasured');
+  }
+  assert.ok(shown > 50);
+  // by hand: with the verifier silent and no request, the takeover was tried after one cancellation, the spend before any
+  assert.deepEqual(['executeRecovery', 'spend'].map((act) => M.momentAt(data, 'B', 'silent.none.left', '', act).used), [1, 0]);
+  // a count that is asked for is kept: one second before day 21 the first study cancelled with none used, and with one
+  assert.deepEqual(['', '0', '1'].map((n) => M.momentAt(data, 'A', 'answers.open.ordinary.left', CLOSES - 1, 'cancelRecovery', n).used), [0, 0, 1]);
 });
 
 test('what the documentation review lists as not on record stays not measured, even where a nearby cell is filled', () => {
@@ -328,8 +560,8 @@ test('each scene follows from the one before it, and scenes that do not are mark
 });
 
 test('the sentence for an unscripted state names an act only when its doorway is open', () => {
-  const verb = Object.fromEntries(data.acts.map((a) => [a.id, a.verb]));
-  for (const s of states) {
+  const verb = Object.fromEntries(data.acts.map((a) => [a.id, a.verb])), met = { rest: 0, 'rest there': 0, nothing: 0, 'nothing there': 0, none: 0, 'none there': 0 };
+  for (const s of everywhere) {
     const text = M.answerFor(data, s), can = new Set(open(s));
     const [holder, guardians] = [/The holder can ([^.]*)\./, /Two guardians can ([^.]*)\./].map((r) => (r.exec(text) || [, ''])[1]);
     const names = (part, act) => part.split(/, | or /).includes(verb[act]);
@@ -337,9 +569,15 @@ test('the sentence for an unscripted state names an act only when its doorway is
     for (const act of ['cancelRecoveryByQuorum', 'initiateRecovery', 'initiateVerifierRecovery']) assert.equal(names(guardians, act), can.has(act), `${act}: ${text}`);
     assert.equal(/can take over/.test(text), can.has('executeRecovery'), text);
     const shown = M.doorsOf(data, s).filter((d) => d.status !== 'absent'), blank = shown.filter((d) => d.status === 'unmeasured');
-    assert.equal(/^(No doorway here was measured|Not measured)\./.test(text), blank.length === shown.length, text);
-    if (blank.length && can.size) assert.match(text, /The rest was refused or not measured\.$/, text);
+    assert.equal(/^(No doorway here was measured( in this vault)?|Not measured( here)?)\./.test(text), blank.length === shown.length, text);
+    if (/^Not measured/.test(text)) assert.equal(/^Not measured here\./.test(text), shown.some((d) => elsewhere(s, d.act).length > 0), `${text} ${JSON.stringify(s)}`);
+    // a caption on the same wall may say "Accepted in another vault": then the sentence says that it speaks of this one
+    const there = blank.some((d) => elsewhere(s, d.act).length > 0);
+    if (blank.length && can.size) { assert.ok(text.endsWith(there ? ' In this vault the rest was refused or not measured.' : ' The rest was refused or not measured.'), text); met[there ? 'rest there' : 'rest']++; }
+    else if (blank.length < shown.length && !can.size) { assert.equal(text, there ? 'In this vault, nothing the lab tried here was accepted.' : 'Nothing the lab tried here was accepted.'); met[there ? 'nothing there' : 'nothing']++; }
+    else if (/^No doorway/.test(text)) { assert.equal(text, there ? 'No doorway here was measured in this vault.' : 'No doorway here was measured.'); met[there ? 'none there' : 'none']++; }
   }
+  assert.ok(Object.values(met).every((n) => n > 0), `positive control: ${JSON.stringify(met)}`);
 });
 
 // The main button names the next step of the story. Pressed where the lab never saw that step accepted, it would show the
@@ -370,13 +608,24 @@ test('Take over is as wide as the days the vault sets for it, so an open one alw
 // Beside the wall the page says where a moved request is, and whether anything was measured there. After a jump from an
 // evidence panel it once spoke of the second the reader had just left.
 test('the words for a moved request name the second it is at, and say truly whether anything was measured then', () => {
-  const small = (t) => t[0].toLowerCase() + t.slice(1), count = { seen: 0, blank: 0 };
-  for (const s of states.filter((x) => x.request)) {
-    const seen = M.ACTS.some((a) => onRecord(s, a).length), then = seen ? 'The doorways show what the lab recorded at this moment.' : 'No doorway was measured at this moment, so each is a dashed outline. A rule under a doorway comes from the documents. It is not a result.';
+  const small = (t) => t[0].toLowerCase() + t.slice(1), count = { seen: 0, blank: 0, named: 0, unnamed: 0, both: 0, one: 0 };
+  for (const s of everywhere.filter((x) => x.request)) {
+    const near = M.ACTS.flatMap((a) => atThatMoment(s, a, own(s))), same = near.some((c) => spentBy(c) === (s.used === 2)); // where nothing was seen, only a cancellation can be of the same kind and have met another number
+    const n = !near.length ? '' : s.used === 2 ? ' with both cancellations used' : same ? ` with ${USED[s.used]} used` : ' with a cancellation left';
+    const seen = M.ACTS.some((a) => onRecord(s, a).length), there = M.doorsOf(data, s).filter((d) => d.later.length), named = there.some((d) => /in another vault/.test(M.underOf(data, s, d, false)[1])); // with the key lost, a caption can say that instead
+    const tail = named ? ' A caption that names another vault comes from a later study.' : '';
+    const then = seen ? 'The doorways show what the lab recorded at this moment.' + tail
+      : `No doorway was measured ${there.length ? 'in this vault ' : ''}at this moment${n}, so each is a dashed outline.${tail} A rule under a doorway comes from the documents. It is not a result.`;
+    // the same finding, where the page says what those words rest on
+    if (!seen) { assert.equal(M.noneOf(data, s), `No properly made call of any act is on record at this moment${n && `,${n},`} in this vault's run (research cutoff: December 23, 2026).`, JSON.stringify(s)); if (n) count[s.used === 2 ? 'both' : 'one']++; }
     for (const hand of [false, true]) assert.equal(M.movedTo(data, s, hand), `The request is at ${small(M.instant(data.vaults[s.vault], s.request.since, hand))}. ${then}`, JSON.stringify(s));
-    count[seen ? 'seen' : 'blank']++;
+    count[seen ? 'seen' : 'blank']++; if (named) count.named++; else if (there.length) count.unnamed++;
   }
-  assert.ok(count.seen > 40 && count.blank > 40, `positive control: ${JSON.stringify(count)}`);
+  assert.ok(count.seen > 40 && count.blank > 40 && count.named > 30 && count.unnamed > 0 && count.both > 5 && count.one > 0, `positive control: ${JSON.stringify(count)}`);
+  // by hand: 100 seconds into day 21 the first study named a new key with both used, and nobody did with one left; at the end of the wait it is the other way about
+  assert.ok(M.movedTo(data, start('A', { request: { kind: 'ordinary', since: CLOSES + 100 } })).includes(' No doorway was measured at this moment with a cancellation left, so '));
+  assert.ok(M.movedTo(data, start('A', { used: 2, request: { kind: 'ordinary', since: OPENS - 1 } })).includes(' No doorway was measured at this moment with both cancellations used, so '));
+  assert.equal(M.noneOf(data, start('B', { used: 2, ended: 'cancelled' })), 'No properly made call of any act is on record in this situation, with both cancellations used, in this vault\'s run (research cutoff: December 23, 2026).');
   assert.equal(M.movedTo(data, start('A', { request: { kind: 'ordinary', since: OPENS + 5 } })), 'The request is at day 7, 5 seconds in. The doorways show what the lab recorded at this moment.');
 });
 
@@ -433,9 +682,11 @@ test('where nothing was tried, the sentence gives the rule on the takeover, and 
   assert.equal(at(10 * M.DAY, { holder: 2, lost: true }), 'Not measured. By the rules, key 3 may take over.');
   assert.equal(at(22 * M.DAY), 'Not measured. By the rules, the request has run out.');
   // In the second prototype no sentence on record says when a request for a new key alone can be carried out, so none is given.
+  assert.equal(M.answerFor(data, start('B', { request: { kind: 'replacing', since: 1010 } })), 'Not measured here. By the rules, key 2 still has to wait.', 'at that second a later study tried a spend in another vault');
   const alone = (verifier) => (since) => M.answerFor(data, start('B', { verifier, request: { kind: 'ordinary', since } })), none = 'No doorway here was measured.', stuck = 'Not measured. The wait is over, but the verifier is silent.';
   assert.deepEqual([3 * M.DAY, OPENS, 10 * M.DAY, CLOSES].map(alone('silent')), [none, stuck, stuck, none]);
-  assert.deepEqual([3 * M.DAY, OPENS + 1, 10 * M.DAY, CLOSES].map(alone('answers')), [none, none, none, none]);
+  // on day 21 a later study tried two acts in another vault, and their captions say so
+  assert.deepEqual([3 * M.DAY, OPENS + 1, 10 * M.DAY, CLOSES].map(alone('answers')), [none, none, none, 'No doorway here was measured in this vault.']);
 });
 
 test('the days: a keyboard meets both sides of both edges, and every instant has plain words', () => {

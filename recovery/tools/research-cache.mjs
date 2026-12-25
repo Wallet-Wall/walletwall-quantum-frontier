@@ -41,6 +41,9 @@ export function cacheProblem(dir) {
 export function commitPresent(dir, commit) {
   try { git(dir, ['cat-file', '-e', `${commit}^{commit}`]); return true; } catch { return false; }
 }
+// The bytes of one commit object. Its name is the SHA-1 of "commit <length>\0" and these bytes, so what they say (when it
+// was made) can be proved from the pin alone.
+export const commitAt = (dir, commit) => git(dir, ['cat-file', 'commit', commit]);
 // The commit named by the cache's head ref, or null when the cache has none.
 export function headRevision(dir) {
   try { return String(git(dir, ['rev-parse', '--verify', '--quiet', `${HEAD_REF}^{commit}`])).trim() || null; } catch { return null; }

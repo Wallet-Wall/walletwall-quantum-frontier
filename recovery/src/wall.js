@@ -6,11 +6,10 @@
 // bricks pass behind the lettering (z-index -1), and travel blank between one place and the other, so that no word is
 // covered and no two words cross. Which doorways are bricked up is never left to chance; the order in which their bricks
 // are set is, and it is the only thing that is. Reduced motion shows the result at rest.
-import { DAY, LAST_DAY, caught, doorsOf, canSilence, inPlace, instant, nextStop, phaseOf, underOf, vacantOf, verifierOf } from './model.js';
+import { DAY, LAST_DAY, caught, doorsOf, canSilence, grouped, inPlace, instant, nextStop, phaseOf, underOf, vacantOf, verifierOf } from './model.js';
 
 const FLIGHT = { duration: 440, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'backwards' };
 const NAMED = '#fff', BLANK = 'rgba(255,255,255,0)';
-export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 // The order in which n bricks are set: each once, no place favoured (a Fisher-Yates shuffle on a 32-bit xorshift). The
 // same seed gives the same order, so that this can be tested.
@@ -21,6 +20,14 @@ export function shuffled(n, seed) {
   const order = Array.from({ length: n }, (_, i) => i);
   for (let i = n - 1; i > 0; i--) { const j = next(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
   return order;
+}
+
+// Whether something has settled. It is asked in every frame the browser draws, with the time it is then (a frame's own time stamp can
+// be older) and the place where the thing stands, and says yes once that place has been the same for ms milliseconds. The count
+// starts with the first frame that finds it unmoved: the one before has shown it at rest, and a late one makes the wait no shorter.
+export function settled(ms) {
+  let last, since = 0;
+  return (t, place) => { if (place !== last) since = 0; else since ||= t; last = place; return since > 0 && t - since >= ms; };
 }
 
 export function mountWall({ root, data, on }) {
@@ -161,5 +168,5 @@ export function mountWall({ root, data, on }) {
     on.time(Math.max(0, Math.min(LAST_DAY * DAY, to())), false);
   });
 
-  return { show, resize() { settle(); root.classList.add('still'); placeMarker(); requestAnimationFrame(() => root.classList.remove('still')); }, focus: (act) => doors[act].button.focus() };
+  return { show, resize() { settle(); root.classList.add('still'); placeMarker(); requestAnimationFrame(() => root.classList.remove('still')); }, focus: (act) => doors[act].button.focus({ preventScroll: true }) };
 }

@@ -8,15 +8,16 @@
 //   node recovery/tools/build.mjs --research-commit  print the pinned research commit (for CI) and exit
 //
 // The exhibit presents one commit of the Quantum Lab repository, named in claims/registry.mjs. What each doorway shows
-// is sorted from the sealed records of two studies at that commit; every figure, quotation and scene is checked against
-// the same bytes, and the page's state machine is replayed against every accepted call (tools/assemble.mjs). The bytes
-// are read from the Git objects of the research cache, offline, and must equal their pins in claims/pins.json.
+// is sorted from the sealed records of two studies at that commit, and the calls of a later one are set beside them. Every
+// figure, quotation and scene is checked against the same bytes, and the page's state machine is replayed against every
+// accepted call of the two runs on the wall (tools/assemble.mjs). The bytes are read from the Git objects of the research
+// cache, offline, and must equal their pins in claims/pins.json.
 //
 // Exit 2: refused, because the cache, the commit or a cited file is not here (tools/fetch-research.mjs prepares it).
 // Exit 1: a claim, a pin or a committed file does not hold. No dependencies beyond Node.js 24 and git.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { cacheDir, cacheProblem, commitPresent, headRevision, readAt, EX } from './research-cache.mjs';
+import { cacheDir, cacheProblem, commitAt, commitPresent, headRevision, readAt, EX } from './research-cache.mjs';
 import { assemble, sha512 } from './assemble.mjs';
 import { renderPage, provenanceMd } from './page.mjs';
 import reg from '../claims/registry.mjs';
@@ -45,7 +46,7 @@ if (!commitPresent(CACHE, COMMIT)) refuse(`research commit ${COMMIT} is not in t
 
 const pinsPath = path.join(EX, 'claims', 'pins.json');
 const pins = existsSync(pinsPath) ? JSON.parse(readFileSync(pinsPath, 'utf8')) : { commit: '', files: {} };
-const made = assemble({ reg, pins, pinning: PIN, read: (paths) => readAt(CACHE, COMMIT, paths) });
+const made = assemble({ reg, pins, pinning: PIN, commit: commitAt(CACHE, COMMIT), read: (paths) => readAt(CACHE, COMMIT, paths) });
 if (made.unavailable.length) refuse(`the pinned commit lacks ${made.unavailable.length} cited file(s): ${made.unavailable.join(', ')}`);
 if (made.errors.length) failed(made.errors);
 if (PIN) {
