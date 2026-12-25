@@ -8,7 +8,7 @@ import reg from '../claims/registry.mjs';
 import { assemble, jcs, sha512 } from '../tools/assemble.mjs';
 import { ACTS } from '../tools/derive.mjs';
 import { FIRST, canSilence, doorsOf, instant, momentsOf, normalize, underOf, verifierOf } from '../src/model.js';
-import { shuffled } from '../src/wall.js';
+import { settled, shuffled } from '../src/wall.js';
 import { provenanceMd, renderPage } from '../tools/page.mjs';
 import { cacheDir, cacheProblem, commitAt, readAt } from '../tools/research-cache.mjs';
 import { compareDigests, VERDICT } from '../src/integrity.js';
@@ -482,6 +482,29 @@ test('the order in which bricks are laid is a shuffle: every brick once, the sam
   const early = Array.from({ length: 48 }, (_, b) => runs.filter((r) => r[b] < 24).length);
   assert.ok(Math.min(...early) > 65 && Math.max(...early) < 135, `laid in the first half ${Math.min(...early)} to ${Math.max(...early)} times of 200`);
   assert.notDeepEqual(shuffled(48, 0), Array.from({ length: 48 }, (_, i) => i), 'a seed of zero still shuffles');
+});
+
+// The pause after an act (DESIGN.md): what has come under the finger can be pressed when the page has stood still for a while. The
+// browser is played here by a list of frames, each with its time and with where the page stands in it.
+test('a page has settled when it has stood still for a while, however it came to a stop and however late its frames come', () => {
+  const steps = (from, to, by = 16) => Array.from({ length: Math.ceil((to - from) / by) }, (_, i) => from + i * by), still = (from, to, place) => steps(from, to).map((t) => [t, place]), glide = (from, to) => steps(from, to).map((t) => [t, 'at ' + t]);
+  const since = (frames) => { const asked = settled(280), i = frames.findIndex(([t, place]) => asked(t, place)); return i < 0 ? null : frames[i][0]; };
+  // after: the time of the last frame in which the page moved, or of the first one if it never did. The wait counts from the frame after it.
+  for (const [what, frames, after] of [
+    ['at rest from the first frame, as with reduced motion', still(8, 600, 'there'), 8],
+    ['a first frame that comes late', [[450, 'there'], ...still(466, 1200, 'there')], 450],
+    ['a glide', [...glide(8, 420), ...still(424, 1200, 'there')], 424],
+    ['a glide that is ended on the way', [...glide(8, 200), ...still(200, 900, 'at 184')], 184],
+    ['a glide whose frames stop for half a second, and that arrives in the next one', [...glide(8, 200), [750, 'there'], ...still(766, 1500, 'there')], 750],
+    ['a phone that is turned after the page had come to rest', [...still(8, 200, 'upright'), ...still(200, 900, 'sideways')], 200],
+    ['a page that is scrolled again and again', [...still(8, 200, 'a'), ...still(200, 440, 'b'), ...still(440, 1200, 'c')], 440]
+  ]) {
+    const at = since(frames), next = frames.find(([t]) => t > after)[0];
+    assert.ok(at - after >= 280, `${what}: settled ${at - after} ms after it came to rest`);
+    assert.equal(at, frames.find(([t]) => t - next >= 280)[0], `${what}: at the first frame that is late enough`);
+  }
+  assert.equal(since([...glide(8, 420), ...still(424, 700, 'there')]), null, 'too soon to say');
+  assert.equal(since([...still(8, 200, 'there'), [900, 'there']]), 900, 'a late frame that finds it where it was: it stood there all the time');
 });
 
 test('every course is made of bricks, enough of them for the widest doorway', () => {

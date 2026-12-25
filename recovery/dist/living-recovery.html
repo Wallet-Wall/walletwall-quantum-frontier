@@ -1361,6 +1361,14 @@ function shuffled(n, seed) {
   return order;
 }
 
+// Whether something has settled. It is asked in every frame the browser draws, with the time it is then (a frame's own time stamp can
+// be older) and the place where the thing stands, and says yes once that place has been the same for ms milliseconds. The count
+// starts with the first frame that finds it unmoved: the one before has shown it at rest, and a late one makes the wait no shorter.
+function settled(ms) {
+  let last, since = 0;
+  return (t, place) => { if (place !== last) since = 0; else since ||= t; last = place; return since > 0 && t - since >= ms; };
+}
+
 function mountWall({ root, data, on }) {
   const get = (id) => root.querySelector('#' + id);
   const doors = Object.fromEntries(data.acts.map((a) => {
@@ -1502,7 +1510,7 @@ function mountWall({ root, data, on }) {
   return { show, resize() { settle(); root.classList.add('still'); placeMarker(); requestAnimationFrame(() => root.classList.remove('still')); }, focus: (act) => doors[act].button.focus({ preventScroll: true }) };
 }
 
-return { shuffled, mountWall };
+return { shuffled, settled, mountWall };
 })();
 
 const NS_app = (() => {
@@ -1510,7 +1518,7 @@ const NS_app = (() => {
 // The page: eight moments, one wall, and the evidence behind both. It reads the data bundle in this file and nothing else.
 const { FIRST, normalize, same, situationWords, callsAt, doorOf, doorsOf, widthOf, apply, setVerifier, elapse, follows, arrival, instant, secondOf, momentAt, wallAt, triedAt, countOf, nobodyFor, answerFor, allowanceOf, allowanceNote, movedTo, noneOf, blankOf, countAt, sinceThen, otherMoments, laterWords, sourceOf, grouped, upper, lower, COUNT } = NS_model;
 const { compareDigests, VERDICT } = NS_integrity;
-const { mountWall } = NS_wall;
+const { mountWall, settled } = NS_wall;
 
 const $ = (id) => document.getElementById(id);
 const canonical = $('recovery-data').textContent;
@@ -1565,7 +1573,7 @@ new ResizeObserver(room).observe(bar);
 // ends the glide, and it does not go on after that. In every frame it asks anew how far it still is, so that it arrives though a
 // phone is turned on the way. A reader who asked for no motion is there at once. One who has zoomed in with two fingers chooses
 // what they see, and the page stays.
-const GLIDE = 420, AGAIN = 700; // milliseconds
+const GLIDE = 420, AGAIN = 700, REST = 280; // milliseconds
 let frame = 0, stood = 0;
 function halt() { cancelAnimationFrame(frame); frame = 0; }
 function glide(way) {
@@ -1643,19 +1651,24 @@ function step(e, change) {
 }
 // A button can move away from under the finger as the story goes on: to the top of the window, because its label gets shorter, or
 // with the words it stands in. For a moment a press at that spot, no wider than a fingertip, still means the same button, so that
-// the second press of a quick pair hits nothing else. The button of an act (act: what it said) is meant only while it offers the
-// same act. Another act that has come there cannot be used before the page has been at rest for a moment: nobody has read it yet.
-// A press anywhere else, a key or the wheel ends all this at once. There is nothing here for a keyboard or a screen reader.
+// the second press of a quick pair hits nothing else. A press anywhere else, a key or the wheel ends that at once. The button of an
+// act (act: what it said) is meant only while it offers the same act. Another act that has come there cannot be used at that spot
+// before the page has been at rest for a moment, whatever brought it to rest: nobody has read it yet. Everything else goes on
+// meanwhile. There is nothing here for a keyboard or a screen reader.
 const standIn = h('i', { class: 'stand-in', 'aria-hidden': 'true' });
-let meant = null, ends = 0; // meant: the button a press there still means, if any
-function lift() { clearTimeout(ends); standIn.remove(); }
-function keep(ms) { clearTimeout(ends); ends = setTimeout(lift, ms); }
+let meant = null, until = 0, watch = 0; // meant: the button a press there still means, if any; until: for how long
+function keep(ms) { until = ms && performance.now() + ms; }
 function standFor({ currentTarget: button, clientX: x, clientY: y, detail }, act = '') {
   const { left, right, top, bottom } = button.getBoundingClientRect(), goes = frame && (act || topOf(bar) > 0);
-  const same = () => !act || (!button.hidden && button.textContent === act);
+  const same = () => !act || (!button.hidden && button.textContent === act), rests = act ? settled(REST) : () => true;
   if (!detail || (!goes && same() && x >= left && x <= right && y >= top && y <= bottom)) return;
   meant = () => same() && button; standIn.style.left = x + 'px'; standIn.style.top = y + 'px';
-  document.body.append(standIn); keep(frame || same() ? AGAIN : AGAIN - GLIDE);
+  document.body.append(standIn); keep(AGAIN); cancelAnimationFrame(watch);
+  const look = () => {
+    const now = performance.now(), rest = rests(now, [scrollX, scrollY, innerWidth, innerHeight].join());
+    if (rest && !(now < until && meant())) standIn.remove(); else watch = requestAnimationFrame(look);
+  };
+  watch = requestAnimationFrame(look);
 }
 standIn.addEventListener('mousedown', (e) => e.preventDefault()); // the focus stays where it is
 standIn.addEventListener('click', () => { const button = meant(); if (button) { button.click(); keep(AGAIN); } });
@@ -1794,7 +1807,7 @@ $('next').addEventListener('click', (e) => { const by = beats[(at + 1) % beats.l
 $('back').addEventListener('click', (e) => { if (off || at) step(e, () => to(off ? at : at - 1)); });
 $('do').addEventListener('click', (e) => { const act = $('do').textContent; hold($('d-' + selected), () => go(selected)); if ($('do').hidden) wall.focus(selected); follow($('do').hidden ? null : $('do')); standFor(e, act); });
 for (const s of document.querySelectorAll('[data-moment]')) s.addEventListener('click', () => hold(inSight(), () => to(beats.findIndex((b) => b.moment.id === s.dataset.moment))));
-addEventListener('resize', () => { lift(); placeWords(); wall.resize(); stood = scrollY; });
+addEventListener('resize', () => { keep(0); placeWords(); wall.resize(); stood = scrollY; });
 
 // ---------------------------------------------------------------- the evidence
 const dialog = $('ev');

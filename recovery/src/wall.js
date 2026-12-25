@@ -22,6 +22,14 @@ export function shuffled(n, seed) {
   return order;
 }
 
+// Whether something has settled. It is asked in every frame the browser draws, with the time it is then (a frame's own time stamp can
+// be older) and the place where the thing stands, and says yes once that place has been the same for ms milliseconds. The count
+// starts with the first frame that finds it unmoved: the one before has shown it at rest, and a late one makes the wait no shorter.
+export function settled(ms) {
+  let last, since = 0;
+  return (t, place) => { if (place !== last) since = 0; else since ||= t; last = place; return since > 0 && t - since >= ms; };
+}
+
 export function mountWall({ root, data, on }) {
   const get = (id) => root.querySelector('#' + id);
   const doors = Object.fromEntries(data.acts.map((a) => {

@@ -188,7 +188,10 @@ may move if at least half of the doorway where the story goes on is in sight, an
 there, with the first line of its words. It presses the two buttons twice and four times quickly, and no press may reach
 anything else, while a press at another place, a key and the wheel have to work at once. It presses the act in the words
 of every doorway twice at one spot: the second press has to be a second act where the button still offers the same one,
-and may do nothing anywhere else. Steps and acts by keyboard may not guard any spot at all. While the page glides it
+and may do nothing anywhere else. Whatever brings the page to rest after an act, another act that has come to that spot
+has to wait for 0.28 seconds from then, and not much longer: after a glide, after one that a key, a press, the wheel, a
+finger or a script has ended, on a turned phone, and when the browser is held up. Scrolling, the keyboard and a press
+elsewhere have to work meanwhile. Steps and acts by keyboard may not guard any spot at all. While the page glides it
 turns the wheel, presses keys and the wall, scrolls back, scrolls with a finger, turns the phone and zooms in with two
 fingers, and the page may not go against it. After every jump from the tables or from the later study's list the doorway
 has to be in sight, and

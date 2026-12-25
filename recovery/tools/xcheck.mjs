@@ -8,7 +8,7 @@
 // cancellations that are left, in every scene, after the reader's own acts, and in sight at the last doorway and beside the
 // words of the chosen one, that those words stand close under the storey of that doorway and are read in that order, that
 // nothing the reader touches moves because of them, that the page moves by itself only where the story goes on out of sight
-// and gives way to the reader, quick presses, that the doorway is in sight after a jump from the tables or from the later
+// and gives way to the reader, quick presses, the pause after an act however the page comes to rest, that the doorway is in sight after a jump from the tables or from the later
 // study's list, page overflow, labels that touch or are cut off, a dashed outline around every doorway that was not
 // measured and around no other, a request on every whole day and in the last second before days 7 and 21, by keyboard and by
 // hand, and moved back in time, the main button at rest where the lab saw no such call accepted, every filled cell of the
@@ -401,6 +401,26 @@ function record() {
   for (const type of ['pointerdown', 'pointercancel', 'click', 'wheel', 'keydown', 'resize']) addEventListener(type, (e) => note(type, type === 'click' ? hit(e) : ''), { capture: true, passive: true });
   const frame = () => { note('frame'); requestAnimationFrame(frame); }; frame();
 }
+// From the next press, on the act in the words, until the spot of that press has been free for a while: when each frame was drawn,
+// where the page stood in it, and whether the spot was still kept. hold: when the browser is kept busy, and for how long, as by a
+// computer with too much to do. scroll: when something else than the reader scrolls the page. Both in milliseconds after the press.
+function follow({ x, y, hold, scroll }) {
+  const busy = (ms) => { for (const from = performance.now(); performance.now() - from < ms;); };
+  window.spot = new Promise((done) => addEventListener('click', () => {
+    const press = performance.now(), frames = [];
+    if (hold && !hold[0]) { busy(hold[1]); hold = null; }
+    const frame = () => {
+      const t = performance.now() - press;
+      frames.push([t, [scrollX, scrollY, innerWidth, innerHeight].join(), document.elementFromPoint(x, y)?.className === 'stand-in']);
+      if (t > 6000 || frames.length - 1 - frames.findLastIndex(([, , kept]) => kept) > 15) return done(frames);
+      if (hold && t >= hold[0]) { busy(hold[1]); hold = null; }
+      if (scroll && t >= scroll) { scroll = 0; scrollBy({ top: -30, behavior: 'instant' }); }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, { once: true }));
+}
+
 // The button of an act in the words, pressed in every scene and from every doorway that offers one, once in the middle of the window
 // and once at its lower edge, near one end of the button and near the other; and a second press at the same spot at once. It is a
 // second act where the button still offers the same one, wherever it is now. Anywhere else it may not choose, use or open anything,
@@ -643,10 +663,10 @@ async function itself({ c, ctx, page, fail, is, press, text, focusIs, rest, outO
   // got the two, and tried again if that was not what the case is about. (Playwright's WebKit takes some 150 ms to hand on a click.)
   const show = async (n) => { const { moment } = beats[n - 1]; await press(`[data-moment="${moment}"]`); for (let i = beats.findIndex((b) => b.moment === moment) + 1; i < n; i++) await step(); };
   if (c.width < 700) await size(c.width, 664); // a phone where the page has to move
-  const units = () => page.evaluate(() => document.querySelectorAll('#ground-b .unit').length), twoPresses = async (from, gap) => {
-    await motion('reduce'); await show(from); const spot = await set(() => { const b = document.getElementById('do'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    return apart(spot, gap);
-  }, apart = async (spot, gap) => { await clear(); await tap(spot); await pause(gap); await tap(spot); await pause(500); await rest(); const [a, b] = await clicks(); return b ? b.t - a.t : Infinity; };
+  // Another case puts the page somewhere else, faster than any hand, and presses at the spot of the last one. That has to be free first.
+  const freed = () => page.waitForFunction(() => !document.querySelector('.stand-in'));
+  const middle = (id) => { const b = document.getElementById(id); if (id === 'do') b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const units = () => page.evaluate(() => document.querySelectorAll('#ground-b .unit').length), twoPresses = async (from, gap) => { await motion('reduce'); await show(from); const spot = await set(middle, 'do'); await freed(); return apart(spot, gap); }, apart = async (spot, gap) => { await clear(); await tap(spot); await pause(gap); await tap(spot); await pause(500); await rest(); const [a, b] = await clicks(); return b ? b.t - a.t : Infinity; };
   const tried = async (what, pair, fits, judge) => { for (let i = 0; i < 5; i++) if (fits(await pair())) return judge(); fail(`${what}: the two presses never came as far apart as that`); };
   await twoPresses(1, 110); is('units spent by two quick presses', await units(), 2);
   for (const from of [5, 8]) { const what = `two quick presses on the act of scene ${from}`; await tried(what, () => twoPresses(from, 20), (ms) => ms < 250, async () => is(what, [await scene(), (await clicks()).map((k) => k.on)].join(), `${from + 1},do,stand-in`)); }
@@ -658,14 +678,59 @@ async function itself({ c, ctx, page, fail, is, press, text, focusIs, rest, outO
       await motion('reduce');
       for (from of [15, 5, 14]) { await show(from); if ((spot = await page.evaluate(sharedSpot))) break; }
       if (!spot) { fail('no scene whose next act comes to rest under the finger'); return -1; }
-      await show(from); await page.evaluate(() => document.getElementById('do').scrollIntoView({ block: 'center', behavior: 'instant' })); await own();
+      await show(from); await page.evaluate(() => document.getElementById('do').scrollIntoView({ block: 'center', behavior: 'instant' })); await own(); await freed();
       return apart(spot, gap);
     }, (ms) => ms < 0 || fits(ms), async () => spot && is(what, await units() - spot.units, spent));
   }
+  // Another act that has come under the finger waits until the page has been at rest for 0.28 seconds, and not much longer, however
+  // it came to rest: by itself, ended on the way by the reader or by something else, on a phone that is turned, or after a frame that
+  // came late. A glide is over 420 ms after the press, so a browser that is held up until later has not brought the page to rest yet.
+  const high = c.width < 700 ? 664 : c.tall, turned = c.width < 700 ? [700, 520] : [c.width - 120, c.tall - 80], hand = c.engine === 'chromium' && c.touch ? await ctx.newCDPSession(page) : null;
+  const pull = async ({ x, y }) => { const send = (type, ...touchPoints) => hand.send('Input.dispatchTouchEvent', { type, touchPoints }); await send('touchStart', { x, y }); for (let i = 1; i <= 6; i++) { await pause(16); await send('touchMove', { x, y: y - 20 * i }); } await pause(150); await send('touchEnd'); };
+  let glides = false; // whether the page has to move after this act, in this window
+  const waits = async (name, { event, then, ...on } = {}) => {
+    for (let i = 0; i < 6; i++) {
+      await motion('reduce'); await show(5); const spot = await set(middle, 'do'); await freed();
+      await page.evaluate(follow, { ...spot, ...on }); await clear(); await tap(spot); if (then) { await pause(110 - 20 * i); await then(spot); }
+      const frames = await page.evaluate(() => window.spot), free = frames.findIndex(([, , kept]) => !kept), moved = Math.max(0, frames.findLastIndex(([, at], k) => k && (free < 0 || k <= free) && at !== frames[k - 1][1])), [at, press] = await page.evaluate((what) => [window.log.find(([w]) => w === what)?.[1], window.log.find(([w]) => w === 'click')[1]], event || 'click');
+      if (!event && !on.hold) glides ||= moved > 3;
+      if (event && glides && !(at - press < 380)) continue; // too late: the glide was over
+      const rest = frames[moved][0], over = free < 0 ? Infinity : frames[free][0] - rest, before = free < 2 ? 0 : frames[free - 2][0] - frames[Math.min(moved + 1, free)][0];
+      if (over < 280 || before > 290 || frames.slice(free).some(([, , kept]) => kept)) fail(`${name}: the page comes to rest ${Math.round(rest)} ms after the press, and the spot is ${free < 0 ? 'never free' : `free ${Math.round(over)} ms after that`}`);
+      return on.hold && glides && rest < 700 && fail(`${name}: the page was at rest after ${Math.round(rest)} ms, so nothing was late`);
+    }
+    fail(`${name}: never while the page was gliding`);
+  };
+  await waits('after an act'); await waits('after an act whose frames stop for a while', { hold: [150, 650] }); await waits('after an act whose first frame comes late', { hold: [0, 750] });
+  await waits('after an act, scrolled by something else', { scroll: 170 });
+  await waits('after an act and a key', { event: 'keydown', then: () => page.keyboard.press('Shift') });
+  await waits('after an act and a press elsewhere', { event: 'pointerdown', then: async () => { await clear(); await page.evaluate(() => window.log.push(['click', performance.now(), scrollY, '', ''])); await tap({ x: 3, y: high / 2 }); } });
+  if (!(c.engine === 'webkit' && c.touch)) await waits('after an act and a turn of the wheel at the same spot', { event: 'wheel', then: async ({ x, y }) => { await page.mouse.move(x, y); await page.mouse.wheel(0, 90); } });
+  if (hand) await waits('after an act and a finger that scrolls from the same spot', { event: 'pointercancel', then: pull });
+  await waits('after an act, turned', { event: 'resize', then: () => size(...turned) }); await size(c.width, high);
+  // What the reader does meanwhile works at once. The wheel and a finger move the page from that very spot. They are tried with the page
+  // at rest, because a glide that goes the other way would hide some of it.
+  const moves = async (name, type, act) => {
+    for (let i = 0; i < 5; i++) {
+      await motion('reduce'); await show(5); const spot = await page.evaluate(middle, 'do'); await freed(); await clear(); await tap(spot); await act(spot); await pause(250); await rest();
+      const [after, by] = await page.evaluate((type) => { const i = window.log.findLastIndex(([w]) => w === type), was = window.log.slice(0, i).findLast(([w]) => w === 'frame'); return [window.log[i][1] - window.log.find(([w]) => w === 'click')[1], scrollY - was[2]]; }, type);
+      if (after < 280) return by > 60 || fail(`${name} at the spot of an act moves the page by ${Math.round(by)}px`);
+    }
+    fail(`${name}: never while the spot of an act was kept`);
+  };
+  if (!(c.engine === 'webkit' && c.touch)) { await moves('the wheel', 'wheel', async ({ x, y }) => { await page.mouse.move(x, y); await page.mouse.wheel(0, 90); }); await pause(600); }
+  if (hand) await moves('a finger', 'pointercancel', pull);
+  // So do the next act by keyboard, Back, and the same act once more, also after a key.
+  const soonAfter = async (from, then) => { await motion('reduce'); await show(from); const spot = await set(middle, 'do'); await freed(); await clear(); await tap(spot); await then(spot); await rest(); };
+  await soonAfter(5, async () => { await page.focus('#do'); await page.keyboard.press('Enter'); }); is('units outside after an act and the next one by keyboard at once', await units(), beats[5].state.spent.length + 1);
+  if (c.tall >= 420) { await soonAfter(5, async () => tap(await page.evaluate(middle, 'back'))); is('the scene after an act and Back at once', await scene(), 5); }
+  await soonAfter(1, async (spot) => { await page.keyboard.press('Shift'); await tap(spot); }); is('units spent by two quick presses with a key between them', await units(), 2);
+  // A phone turned upright, whose window no longer holds the spot
+  if (c.width === 390) { await size(844, 500); await soonAfter(5, () => size(c.width, high)); await pause(700); is('a spot outside the window is gone, and the page as wide as its window', [await page.evaluate(() => document.querySelectorAll('.stand-in').length), await page.evaluate(() => visualViewport.scale)].join(), '0,1'); }
   // The keyboard never meets what stands in for a button: a step and an act by Enter leave none on the page.
   const spots = () => page.evaluate(() => document.querySelectorAll('.stand-in').length), byKey = [];
-  await set(barLow, 'next'); await page.focus('#next'); await page.keyboard.press('Enter'); byKey.push(await scene(), await spots());
-  await show(1); await page.focus('#do'); await page.keyboard.press('Enter'); byKey.push(await units(), await spots());
+  await set(barLow, 'next'); await freed(); await page.focus('#next'); await page.keyboard.press('Enter'); byKey.push(await scene(), await spots());
+  await show(1); await freed(); await page.focus('#do'); await page.keyboard.press('Enter'); byKey.push(await units(), await spots());
   is('the scene and the guarded spots after a step by keyboard, the units and the spots after an act', byKey.join(), '5,0,1,0');
   await motion('reduce'); const { out, once, again } = await page.evaluate(twice, beats.map((b, i) => ({ id: b.id, moment: b.moment, step: i - beats.findIndex((x) => x.moment === b.moment) })));
   for (const p of out.slice(0, 5)) fail(p);
